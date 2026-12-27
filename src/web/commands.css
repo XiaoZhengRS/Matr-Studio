@@ -1,0 +1,30 @@
+.command-search {padding:15px 18px 10px}
+.command-search .search {height:40px;padding:0 12px;font-size:14px}
+.command-tabs,.command-hints,.command-list button,.command-list span {display:flex;align-items:center}
+.command-tabs {gap:4px;color:#74829a;font-size:12px;margin-top:12px}
+.command-tabs button {padding:5px 11px;border-radius:6px;font-weight:600}
+.command-tabs button:hover {background:#f5f7fb}
+.command-tabs button[aria-pressed=true] {background:var(--tint-blue);color:var(--blue)}
+.command-list {overflow:auto;border-top:1px solid #edf1f7;height:min(362px,49vh);padding:6px 9px;scroll-padding:6px}
+.command-list button {width:100%;height:44px;gap:10px;padding:0 11px;border-radius:8px;text-align:left;color:#35435d}
+.command-list button[aria-selected=true] {background:#edf4ff;color:#205ad4}
+.command-list button:hover {background:#f3f6fc;box-shadow:inset 0 0 0 1px #dce7fc}
+.command-list button i {flex:none;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--tone,#4e6faa);background:var(--tint,#ecf1fb)}
+.command-list button b,.command-list button small {overflow:hidden;text-overflow:ellipsis}
+.command-list button b {font-weight:600;max-width:60%;flex:none}
+.command-list button small {color:#75849b;font-size:12px}
+.command-list button>:last-child {margin-left:auto;flex:none;color:#7086ab;gap:4px;font-size:12px}
+.command-hints {border-top:1px solid #edf1f7;padding:11px 20px;gap:7px;color:var(--muted);font-size:12px}
+.command-hints kbd,.command-list button kbd {padding:1px 6px;border:1px solid #dce4ef;border-radius:4px;background:#ffffffb3;color:#587091}
+.command-hints kbd:not(:first-child) {margin-left:10px}
+.app-bar .quick-open {color:#596e8c;background:#f5f7fa;border:1px solid #e4eaf2;border-radius:7px;height:31px;gap:8px;padding:0 9px;margin-right:8px;font-size:12px}
+.quick-open kbd {font-size:11px;color:#7084a4}
+.app-bar .quick-open:hover {background:var(--tint-blue);color:var(--blue);border-color:#c7d6f8}
+@media(max-width:1500px){
+  .quick-open span {display:none}
+}
+@media(max-width:1390px){
+  .quick-open kbd {display:none}
+  .app-bar .quick-open {padding:0 6px;margin-right:1px}
+}
+@media(max-width:890px){.app-bar .quick-open {display:none}}

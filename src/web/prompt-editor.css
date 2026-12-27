@@ -1,0 +1,27 @@
+.prompt-editor .big-prompt {height:clamp(128px,23dvh,280px);min-height:100px;line-height:1.75}
+.prompt-actions,.snippet-heading,.prompt-words,.prompt-snippets,.prompt-snippets>div,
+.prompt-actions button,.snippet-heading button,.prompt-words button {display:flex;align-items:center;gap:6px}
+.prompt-actions {margin:7px 0 -4px;flex-wrap:wrap}
+.prompt-warning {margin-top:9px;font-size:12px;color:#b24b20}
+.prompt-actions button,.snippet-heading button {height:28px;padding:0 7px;border-radius:6px;font-size:12px;color:#586e8e}
+.prompt-actions button:hover:not(:disabled),.snippet-heading button:hover:not(:disabled) {background:#eff4ff;color:var(--blue)}
+.prompt-words {gap:7px;flex-wrap:wrap;margin-top:14px}
+.prompt-words button {gap:4px;padding:5px 9px;background:#f2f5fa;color:#526681;border-radius:6px;font-size:12px}
+.prompt-words.positive button[aria-pressed=true] {background:#e1f7ef;color:#146952}
+.prompt-words.negative button[aria-pressed=true] {background:#ffebef;color:#973949}
+.prompt-words button:hover,.prompt-words button[aria-pressed=true]:hover {color:var(--blue);background:#eaf2ff}
+.snippet-heading {padding-top:13px;margin:18px 0 8px;border-top:1px solid var(--line);flex-wrap:wrap}
+.snippet-heading .push {color:var(--blue);font-weight:650}
+.snippet-heading .push:disabled:has(.lucide-check) {color:#516e97;opacity:1}
+.prompt-snippets {flex-wrap:wrap;max-height:16dvh;overflow:auto;padding:3px;margin:-3px}
+.prompt-snippets>div {max-width:100%;gap:0;border:1px solid #dce5f5;border-radius:7px}
+.prompt-snippets button {height:28px;padding:0 8px;border-radius:6px;font-size:12px;color:#435b80}
+.prompt-snippets button:first-child {overflow:hidden;text-overflow:ellipsis}
+.prompt-snippets button:first-child:hover {color:var(--blue);background:var(--tint-blue)}
+.prompt-snippets button:last-child {color:#7585a0;padding:0 6px}
+.prompt-snippets button:last-child:hover {color:#cf3750;background:#fff0f3}
+.prompt-footer kbd {font-size:11px;color:#fff;border-radius:4px;background:#ffffff24;padding:2px 6px}
+@media (max-width:410px) {
+  .prompt-footer kbd {display:none}
+  .prompt-actions .hint {width:100%}
+}

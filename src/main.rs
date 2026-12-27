@@ -13,8 +13,10 @@ mod outputs;
 mod provision;
 #[cfg(test)]
 mod real_tests;
+mod render;
 mod runtime;
 mod storage;
+mod story;
 mod unpack;
 mod upgrade;
 mod verse;
@@ -23,6 +25,7 @@ mod weights;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::time::{Duration, Instant};
 use std::{env, error::Error, path::PathBuf, thread};
 use tao::{
     dpi::LogicalSize,
@@ -39,7 +42,10 @@ struct Command {
     #[serde(default)]
     payload: Value,
 }
-struct Reply(u32, Result<Value, String>, bool);
+enum Reply {
+    Command(u32, Result<Value, String>, bool),
+    Flushed,
+}
 
 fn dispatch(action: &str, payload: Value) -> Result<Value, String> {
     if matches!(
@@ -99,6 +105,11 @@ fn dispatch(action: &str, payload: Value) -> Result<Value, String> {
             storage::export_flow(&payload, name).map(Value::Bool)
         }
         "exportSample" => storage::export_sample(payload == "video").map(Value::Bool),
+        "openStory" => story::open(),
+        "render" => render::handle(&payload),
+        "exportStory" => story::export(&payload).map(Value::Bool),
+        "exportSubtitles" => story::export_subtitles(&payload).map(Value::Bool),
+        "importFootage" => story::import_footage(),
         "previewVerse" => verse::preview(&payload),
         _ => Err("未识别的工作台操作".into()),
     }
@@ -116,6 +127,8 @@ fn icon() -> Icon {
 fn studio() -> Result<(), Box<dyn Error>> {
     let loop_ = EventLoopBuilder::<Reply>::with_user_event().build();
     let proxy = loop_.create_proxy();
+    let closing_proxy = loop_.create_proxy();
+    let mut deadline = None;
     let testing = env::args().any(|arg| arg == "--test-view");
     let window = WindowBuilder::new()
         .with_visible(!testing)
@@ -159,7 +172,11 @@ fn studio() -> Result<(), Box<dyn Error>> {
             let quick = matches!(cmd.action.as_str(), "saveState" | "previewVerse");
             let process = move || {
                 let result = dispatch(&cmd.action, cmd.payload);
-                let _ = proxy.send_event(Reply(cmd.id, result, cmd.action == "installUpdate"));
+                let _ = proxy.send_event(Reply::Command(
+                    cmd.id,
+                    result,
+                    cmd.action == "installUpdate",
+                ));
             };
             // State writes are small and strictly ordered. File dialogs and scanning
             // run off the event thread, so large model folders never freeze the canvas.
@@ -171,19 +188,44 @@ fn studio() -> Result<(), Box<dyn Error>> {
         })
         .build(&window)?;
     loop_.run(move |event, _, control| {
-        *control = ControlFlow::Wait;
+        let finish = |control: &mut ControlFlow| {
+            render::cleanup();
+            engine::release();
+            *control = ControlFlow::Exit;
+        };
+        if deadline.is_some_and(|end| Instant::now() >= end) {
+            finish(control);
+            return;
+        }
+        *control = deadline.map_or(ControlFlow::Wait, ControlFlow::WaitUntil);
         match event {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
-            } => {
-                engine::release();
-                *control = ControlFlow::Exit
+            } if deadline.is_none() => {
+                // WebView2 can be destroyed before beforeunload or the autosave
+                // debounce fires. Give the UI one turn to flush its local drafts.
+                let proxy = closing_proxy.clone();
+                let end = Instant::now() + Duration::from_millis(1500);
+                deadline = Some(end);
+                *control = ControlFlow::WaitUntil(end);
+                if view
+                    .evaluate_script_with_callback(
+                        "document.querySelector('input[type=number]:focus')?.blur();
+                         queueMicrotask(()=>window.dispatchEvent(new Event('matr-flush')))",
+                        move |_| {
+                            let _ = proxy.send_event(Reply::Flushed);
+                        },
+                    )
+                    .is_err()
+                {
+                    finish(control);
+                }
             }
-            Event::UserEvent(Reply(id, result, upgrade)) => {
+            Event::UserEvent(Reply::Flushed) => finish(control),
+            Event::UserEvent(Reply::Command(id, result, upgrade)) => {
                 if upgrade && result.is_ok() {
-                    engine::release();
-                    *control = ControlFlow::Exit;
+                    finish(control);
                     return;
                 }
                 let answer = match result {

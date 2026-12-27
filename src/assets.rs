@@ -25,6 +25,7 @@ fn asset(path: &str) -> Option<Asset> {
         ),
         "/covers.png" => ("image/png", include_bytes!("assets/covers.png")),
         "/coast.png" => ("image/png", include_bytes!("assets/coast.png")),
+        "/letter.png" => ("image/png", include_bytes!("assets/letter.png")),
         "/sea.webm" => ("video/webm", include_bytes!("assets/sea.webm")),
         _ => return None,
     })

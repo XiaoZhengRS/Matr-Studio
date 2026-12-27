@@ -6,8 +6,7 @@ use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-const MAX_FLOW_BYTES: usize = 5 * 1024 * 1024;
-const FLOW_TOO_LARGE: &str = "工作流文件不能超过 5 MB。";
+pub(crate) const MAX_DOCUMENT_BYTES: usize = 5 * 1024 * 1024;
 
 fn state_path() -> Result<PathBuf, String> {
     let root = env::var_os("LOCALAPPDATA")
@@ -78,16 +77,20 @@ pub fn save_state(state: &Value) -> Result<(), String> {
     atomic_write(&path, &data).map_err(|e| format!("无法保存工作台状态。{e}"))
 }
 
-fn read_flow(reader: impl Read) -> Result<Value, String> {
+pub(crate) fn read_document(reader: impl Read, kind: &str) -> Result<Value, String> {
     let mut data = Vec::new();
     reader
-        .take(MAX_FLOW_BYTES as u64 + 1)
+        .take(MAX_DOCUMENT_BYTES as u64 + 1)
         .read_to_end(&mut data)
-        .map_err(|e| format!("无法读取工作流文件。{e}"))?;
-    if data.len() > MAX_FLOW_BYTES {
-        return Err(FLOW_TOO_LARGE.into());
+        .map_err(|e| format!("无法读取{kind}文件。{e}"))?;
+    if data.len() > MAX_DOCUMENT_BYTES {
+        return Err(format!("{kind}文件不能超过 5 MB。"));
     }
-    parse_object(&data, "工作流")
+    parse_object(&data, kind)
+}
+
+fn read_flow(reader: impl Read) -> Result<Value, String> {
+    read_document(reader, "工作流")
 }
 
 pub fn open_flow() -> Result<Option<Value>, String> {
@@ -103,9 +106,9 @@ pub fn open_flow() -> Result<Option<Value>, String> {
 }
 
 // Imported project titles may contain path separators or Windows device names.
-fn flow_filename(name: &str) -> String {
+pub(crate) fn suggested_filename(name: &str, suffix: &str, fallback: &str) -> String {
     let name = name.trim();
-    let stem = name.strip_suffix(".matr.json").unwrap_or(name);
+    let stem = name.strip_suffix(suffix).unwrap_or(name);
     let cleaned: String = stem
         .chars()
         .take(96)
@@ -127,24 +130,34 @@ fn flow_filename(name: &str) -> String {
             base.strip_prefix(*prefix)
                 .is_some_and(|n| n.len() == 1 && n.as_bytes()[0].is_ascii_digit())
         });
-    if stem.is_empty() || reserved {
-        "未命名工作流.matr.json".into()
+    let stem = if stem.is_empty() || reserved {
+        fallback
     } else {
-        format!("{stem}.matr.json")
+        stem
+    };
+    format!("{stem}{suffix}")
+}
+
+fn flow_filename(name: &str) -> String {
+    suggested_filename(name, ".matr.json", "未命名工作流")
+}
+
+pub(crate) fn encode_document(doc: &Value, kind: &str) -> Result<Vec<u8>, String> {
+    if !doc.is_object() {
+        return Err(format!("{kind}格式有误，无法导出。"));
     }
+    let mut data = serde_json::to_vec_pretty(doc).map_err(|e| format!("无法编码{kind}。{e}"))?;
+    if data.len() > MAX_DOCUMENT_BYTES {
+        data = serde_json::to_vec(doc).map_err(|e| format!("无法编码{kind}。{e}"))?;
+        if data.len() > MAX_DOCUMENT_BYTES {
+            return Err(format!("{kind}文件不能超过 5 MB。"));
+        }
+    }
+    Ok(data)
 }
 
 pub fn export_flow(flow: &Value, name: &str) -> Result<bool, String> {
-    if !flow.is_object() {
-        return Err("工作流格式有误，无法导出。".into());
-    }
-    let mut data = serde_json::to_vec_pretty(flow).map_err(|e| format!("无法编码工作流。{e}"))?;
-    if data.len() > MAX_FLOW_BYTES {
-        data = serde_json::to_vec(flow).map_err(|e| format!("无法编码工作流。{e}"))?;
-        if data.len() > MAX_FLOW_BYTES {
-            return Err(FLOW_TOO_LARGE.into());
-        }
-    }
+    let data = encode_document(flow, "工作流")?;
     let Some(path) = FileDialog::new()
         .set_title("导出工作流")
         .add_filter("Matr Studio 工作流", &["matr.json"])
@@ -221,10 +234,13 @@ mod tests {
     #[test]
     fn flow_byte_limit_is_inclusive() {
         let mut bytes = b"{}".to_vec();
-        bytes.resize(MAX_FLOW_BYTES, b' ');
+        bytes.resize(MAX_DOCUMENT_BYTES, b' ');
         assert!(read_flow(bytes.as_slice()).is_ok());
         bytes.push(b' ');
-        assert_eq!(read_flow(bytes.as_slice()).unwrap_err(), FLOW_TOO_LARGE);
+        assert_eq!(
+            read_flow(bytes.as_slice()).unwrap_err(),
+            "工作流文件不能超过 5 MB。"
+        );
     }
 
     #[test]

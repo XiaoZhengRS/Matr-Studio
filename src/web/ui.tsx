@@ -40,10 +40,28 @@ export function Cover({model}:{model?:LocalModel}){
 }
 export function PopMenu({data,close}:{data:Menu;close:()=>void}){
   const ref=useRef<HTMLDivElement>(null)
-  const width=data.width??205
+  const width=Math.min(data.width??205,innerWidth-12)
   useEffect(()=>{
-    function click(e:PointerEvent){ if(!ref.current?.contains(e.target as HTMLElement)) close() }
-    function key(e:KeyboardEvent){ if(e.key==='Escape'){e.stopPropagation();close()} }
+    const before=document.activeElement as HTMLElement
+    const el=ref.current!
+    const items=Array.from(el.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'))
+    const current=items.find(item=>item.classList.contains('active'))??items[0]
+    current?.focus({preventScroll:true})
+    current?.scrollIntoView({block:'nearest'})
+    function click(e:PointerEvent){ if(!el.contains(e.target as HTMLElement)) close() }
+    function key(e:KeyboardEvent){
+      if(e.isComposing||e.keyCode===229)return
+      const index=items.indexOf(document.activeElement as HTMLButtonElement)
+      if(e.key==='Escape'||e.key==='Tab'){
+        before?.focus({preventScroll:true})
+        close()
+      }else if(e.key==='Home')items[0]?.focus()
+      else if(e.key==='End')items.at(-1)?.focus()
+      else if(e.key==='ArrowUp'||e.key==='ArrowDown')
+        items[(index+(e.key==='ArrowUp'?-1:1)+items.length)%items.length]?.focus()
+      else return
+      e.preventDefault();e.stopPropagation()
+    }
     window.addEventListener('pointerdown',click,true)
     window.addEventListener('keydown',key,true)
     window.addEventListener('resize',close)
@@ -52,7 +70,7 @@ export function PopMenu({data,close}:{data:Menu;close:()=>void}){
       window.removeEventListener('keydown',key,true)
       window.removeEventListener('resize',close)
     }
-  },[close])
+  },[data])
   return createPortal(<div className="pop-menu" ref={ref} role="menu"
     style={{width,left:Math.max(6,Math.min(data.x,innerWidth-width-10)),top:Math.max(6,Math.min(data.y,innerHeight-22-data.items.length*36))}}>
     {data.items.map(({label,run,icon:Icon,danger,checked,key,disabled},i)=><button key={i}
@@ -63,19 +81,25 @@ export function PopMenu({data,close}:{data:Menu;close:()=>void}){
 }
 export function Modal({title,icon:Icon,children,close,width=620,extra}:{title:string;icon?:LucideIcon;children:ReactNode;close:()=>void;width?:number;extra?:ReactNode}) {
   const ref=useRef<HTMLDivElement>(null)
+  const initial=useRef(document.activeElement as HTMLElement)
+  const dismiss=useRef(close)
+  dismiss.current=close
   useEffect(()=>{
-    const before = document.activeElement as HTMLElement
     const el=ref.current!
     if (!el.contains(document.activeElement)) el.focus()
     function keys(e:KeyboardEvent){
-      if(e.key==='Escape'){close();return}
+      if(e.isComposing||e.keyCode===229||e.defaultPrevented)return
+      if(e.key==='Escape'){e.preventDefault();dismiss.current();return}
       if(e.key!=='Tab') return
-      const items=Array.from(el.querySelectorAll<HTMLElement>('input,textarea,button,select,a,video')).filter(x=>!x.hasAttribute('disabled')&&x.offsetWidth)
-      if(e.shiftKey&&document.activeElement===items[0]){e.preventDefault();items.at(-1)?.focus()}
+      const items=Array.from(el.querySelectorAll<HTMLElement>('input,textarea,button,select,a,video,[tabindex]')).filter(x=>x.tabIndex>=0&&!x.hasAttribute('disabled')&&x.offsetWidth)
+      if(e.shiftKey&&(document.activeElement===el||document.activeElement===items[0])){e.preventDefault();items.at(-1)?.focus()}
       if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0]?.focus()}
     }
     window.addEventListener('keydown',keys)
-    return ()=>{window.removeEventListener('keydown',keys);before?.focus?.()}
+    return ()=>{
+      window.removeEventListener('keydown',keys)
+      if(document.activeElement===document.body)initial.current?.focus?.({preventScroll:true})
+    }
   },[])
   return createPortal(<div className="backdrop" onPointerDown={e=>{if(e.target===e.currentTarget)close()}}>
     <div role="dialog" aria-label={title} aria-modal="true" tabIndex={-1} className="modal" ref={ref} style={{width}}>
@@ -98,11 +122,16 @@ export function Numeric({value,set,min=0,max=99999,step=1,label,digits=0}:{value
   const [text,draft]=useState<string>()
   const commit=(n:number)=>{
     draft(undefined)
-    if(Number.isFinite(n))set(+Math.max(min,Math.min(max,n)).toFixed(digits))
+    const next=+Math.max(min,Math.min(max,n)).toFixed(digits)
+    if(Number.isFinite(n)&&value!==next)set(next)
   }
   return <input type="number" aria-label={label} min={min} max={max} step={step} value={text??value.toFixed(digits)}
     onChange={e=>draft(e.target.value)} onBlur={e=>commit(e.target.value===''?value:Number(e.target.value))}
-    onKeyDown={e=>{if(e.key==='Enter')e.currentTarget.blur()}}/>
+    onKeyDown={e=>{
+      if(e.nativeEvent.isComposing)return
+      if(e.key==='Escape'){e.preventDefault();e.currentTarget.value=String(value);e.currentTarget.blur()}
+      if(e.key==='Enter'||(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s')e.currentTarget.blur()
+    }}/>
 }
 export function Range({value,set,min=0,max=1,step=0.05,label,digits=2}:{value:number;set:(n:number)=>void;min?:number;max?:number;step?:number;label:string;digits?:number}){
   return <div className="range">

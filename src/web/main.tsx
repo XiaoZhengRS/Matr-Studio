@@ -3,27 +3,33 @@ import { useState, useEffect, useRef, type MouseEvent } from './vendor'
 import { ReactFlowProvider, useReactFlow, applyNodeChanges, applyEdgeChanges, type XYPosition } from './vendor'
 import {
   Box, ChevronDown, CircleHelp, Cloud, Copy, Download, FileDown, FilePlus2, Film,
-  FolderOpen, Heart, History, Image, Images, Layers, Monitor, Pencil, Play, Redo2, RotateCcw,
-  Save, Settings2, Sparkles, Square, Trash2, Undo2, Workflow, ChevronUp, FileJson, ListVideo
+  FolderOpen, History, Image, Images, Layers, Monitor, Pencil, Play, Redo2, RotateCcw,
+  Save, Settings2, Sparkles, Square, Trash2, Undo2, Workflow, ChevronUp, FileJson, ListVideo,
+  Search, Scan, LayoutGrid, PanelLeftOpen, Plus, Maximize2, Map, Dices, Clapperboard, ChevronLeft
 } from './vendor'
 import './styles.css'
 import './dialogs.css'
 import {
-  connect, initialProject, newNode, readFlow, slim, spec, template, uid, type Flow, type FlowNode, type Inputs, type Kind, type Mode, type Output, type Project, type Signal
+  activeBranch, connect, initialProject, newNode, readFlow, slim, spec, template, uid, type Flow, type FlowNode, type Inputs, type Kind, type Mode, type Output, type Project, type Signal
 } from './workflows'
 import { Canvas, Side, arranged, fitOptions } from './Canvas'
-import { Studio, Modal, PopMenu, Switch, media, downloadMedia, type Menu, type MenuItem, type LibraryRequest, type Product } from './ui'
+import { Studio, Modal, PopMenu, type Menu, type MenuItem, type LibraryRequest, type Product } from './ui'
+import { components, editHistory, fragment, insertFragment, selectNodes, withoutItems } from './editing'
+import { Commands, type Command } from './Commands'
+import { PromptEditor } from './PromptEditor'
+import { StoryDesk } from './StoryDesk'
+import { storyboardFlow, type Story, type Shot } from './story'
 import { useDownloads, downloading } from './download'
 import { Library } from './Library'
 import { CloudDialog, type CloudDraft } from './Cloud'
-import { Results, type Job } from './Results'
-import {formatSize, type LocalModel} from './catalog'
+import { Results, MediaViewer, type Job } from './Results'
+import type {LocalModel} from './catalog'
 import {useEnvironment} from './setup'
 import {Settings} from './Settings'
 import {defaults, hydrate, mergeInventory, miniMax, parameters, populate, type Config, type Runtime, type GPU} from './local'
 
 import { native, read, write, report } from './native'
-type Dialog='components'|'trust'|'library'|'settings'|'cloud'|'history'|'gallery'|'prompt'|'rename'|'media'|'help'|null
+type Dialog='commands'|'locate'|'components'|'trust'|'library'|'settings'|'cloud'|'history'|'gallery'|'prompt'|'rename'|'media'|'help'|null
 function Logo(){
   return <div className="logo">
     <svg viewBox="0 0 36 32" width="34" height="31" fill="none" aria-hidden>
@@ -48,14 +54,28 @@ function StudioApp(){
   const [products,collection]=useState<Product[]>([])
   const [viewing,view]=useState<Product>()
   const [testing,testingNow]=useState(false)
-  const latest={image:products.find(p=>p.mode==='image'),video:products.find(p=>p.mode==='video')}
+  const generated=(m:Mode)=>products.find(p=>p.mode===m&&!p.file.startsWith('matr_import_'))
+  const latest={image:generated('image'),video:generated('video')}
   const h3=miniMax(project.video,models,options)
   const card=gpu?.devices.find(d=>d.index===options.device)
   const [prefs,setPrefs]=useState(()=>read('prefs',{dots:true,map:true,save:true}))
   const [showSide,sidebar]=useState(innerWidth>=1170)
+  const [compact,compactView]=useState(innerHeight<850)
+  useEffect(()=>{
+    const width=matchMedia('(max-width:1029px)')
+    const height=matchMedia('(max-height:849px)')
+    const resize=()=>{if(width.matches)sidebar(false)}
+    const adapt=()=>compactView(height.matches)
+    width.addEventListener('change',resize)
+    height.addEventListener('change',adapt)
+    return ()=>{width.removeEventListener('change',resize);height.removeEventListener('change',adapt)}
+  },[])
   const [find,search]=useState(0)
   const [dialog,open]=useState<Dialog>(null)
-  const baseId=flow.nodes.find(n=>n.data.kind==='model')?.data.model
+  const [storyActive,showStory]=useState(false)
+  const [link,linkShot]=useState<{id:string;title:string;mode:Mode;attach:(file:string)=>void;result?:string}>()
+  const branch=activeBranch(flow,mode)
+  const baseId=branch.model?.data.model
   const selectedBase=models.find(m=>m.id===baseId)
   const environment=useEnvironment(options.device,dialog==='settings'||dialog==='components',rt?.root,async()=>{
     await detect()
@@ -73,9 +93,13 @@ function StudioApp(){
   const [jobs,history]=useState<Job[]>(()=>read('jobs',[]))
   const [task,job]=useState<Job>()
   const [progress,step]=useState(0)
-  const last=useRef({group:'',time:0})
   const toastTimer=useRef<number>(0)
-  const undo=useRef<Flow[]>([]),redo=useRef<Flow[]>([])
+  const stacks=useRef({image:editHistory(),video:editHistory()})
+  const stack=stacks.current[mode]
+  const [clipboard,copyToClipboard]=useState<Flow>()
+  const [locked,lock]=useState(false)
+  const selected=flow.nodes.filter(n=>n.selected)
+  const selectedEdges=flow.edges.filter(e=>e.selected)
   const close=()=>open(null)
   const toast=(s:string)=>{
     window.clearTimeout(toastTimer.current)
@@ -98,7 +122,12 @@ function StudioApp(){
     const timer=setTimeout(()=>save(true),170)
     function before(){save(true)}
     window.addEventListener('beforeunload',before)
-    return ()=>{clearTimeout(timer);window.removeEventListener('beforeunload',before)}
+    window.addEventListener('matr-flush',before)
+    return ()=>{
+      clearTimeout(timer)
+      window.removeEventListener('beforeunload',before)
+      window.removeEventListener('matr-flush',before)
+    }
   },[project,prefs.save])
   useEffect(()=>{write('prefs',prefs)},[prefs])
   useEffect(()=>{write('starred',starred)},[starred])
@@ -171,61 +200,126 @@ function StudioApp(){
   function change(fn:(current:Flow)=>Flow) {
     setProject(p=>({...p,[mode]:fn(p[mode])}))
   }
-  function remember(group=''){
-    const time=Date.now()
-    if(!group||last.current.group!==group||time-last.current.time>650){
-      undo.current=[...undo.current.slice(-49),flow]
-      redo.current=[]
+  function remember(group='',targetMode=mode,withComponents=false){
+    const time=Date.now(),target=stacks.current[targetMode]
+    if(!group||target.group!==group||time-target.time>650){
+      if(target.undo.length>=50)target.undo.shift()
+      target.undo.push({flow:project[targetMode],components:withComponents?components(targetMode,options):undefined})
+      target.redo=[]
     }
-    last.current={group,time}
+    target.group=group
+    target.time=time
   }
   function revert(forward=false){
-    const item=(forward?redo:undo).current.pop()
+    const item=(forward?stack.redo:stack.undo).pop()
     if(!item)return
-    last.current.group=''
-    ;(forward?undo:redo).current.push(flow)
-    change(()=>item)
+    stack.group=''
+    const other=forward?stack.undo:stack.redo
+    other.push({flow,components:item.components?components(mode,options):undefined})
+    if(item.components)setOptions(p=>({...p,...item.components}))
+    change(()=>item.flow)
+    if(!flow.nodes.length||!item.flow.nodes.some(n=>flow.nodes.some(o=>o.id===n.id)))fit()
   }
   function update(id:string,patch:Partial<Inputs>,group?:string){
-    remember(group?group+id:'')
+    const node=flow.nodes.find(n=>n.id===id)
+    if(!node||Object.entries(patch).every(([k,v])=>node.data[k as keyof Inputs]===v))return
+    remember(group?group+id:'',mode,patch.model!==undefined&&id===branch.model?.id)
     change(f=>({...f,nodes:f.nodes.map(n=>n.id===id?{...n,data:{...n.data,...patch}}:n)}))
   }
   function switchMode(next:Mode){
+    showStory(false)
     if(next===mode)return
-    undo.current=[];redo.current=[]
+    stack.group=''
     setProject(p=>({...p,mode:next}))
   }
   function fit(){requestAnimationFrame(()=>requestAnimationFrame(()=>void api.fitView({...fitOptions,duration:220})))}
-  function load(next:Mode,incoming:Flow){
-    if(next!==mode)switchMode(next)
-    else remember()
+  function load(next:Mode,incoming:Flow,withComponents=false){
+    showStory(false)
+    linkShot(undefined)
+    stack.group=''
+    remember('',next,withComponents)
     setProject(p=>({...p,mode:next,[next]:incoming}))
     fit()
   }
-  function add(kind:Kind,position?:XYPosition,preset?:Partial<Inputs>){
+  function goStory(){
+    showStory(true)
+    linkShot(undefined)
+    say('')
+    void refreshProducts()
+  }
+  function sendShot(story:Story,shot:Shot,next:Mode,attach:(file:string)=>void){
+    try{
+      const incoming=storyboardFlow(story,shot,next,project[next])
+      load(next,incoming)
+      compute('local')
+      linkShot({id:uid(),mode:next,attach,title:story.name+' · '+(shot.title||shot.scene.slice(0,30))})
+    }catch(e){report(e as Error)}
+  }
+  function viewportCenter(){
     const r=document.querySelector('.canvas')!.getBoundingClientRect()
-    const center=api.screenToFlowPosition({x:r.x+r.width/2,y:r.y+r.height/2})
+    return api.screenToFlowPosition({x:r.x+r.width/2,y:r.y+r.height/2})
+  }
+  function add(kind:Kind,position?:XYPosition,preset?:Partial<Inputs>){
+    if(flow.nodes.length>=300)return toast('画布最多容纳 300 个节点')
+    const center=viewportCenter()
     let p=position??{x:center.x-spec(kind).width/2,y:center.y-132}
     if(!position)while(flow.nodes.some(n=>Math.abs(n.position.x-p.x)<10&&Math.abs(n.position.y-p.y)<10))p={x:p.x+26,y:p.y+26}
     const node=newNode(kind,p,mode)
     if(kind==='model')node.data.model=hydrate(template(mode),mode,models).nodes[0].data.model
     node.data={...node.data,...preset}
-    remember()
-    change(f=>({...f,nodes:[...f.nodes.map(n=>({...n,selected:false})),{...node,selected:true}]}))
-    if(innerWidth<900)sidebar(false)
+    remember('',mode,kind==='model'&&!branch.model)
+    change(f=>selectNodes({...f,nodes:[...f.nodes,node]},new Set([node.id])))
+    if(innerWidth<1030)sidebar(false)
   }
-  const clearTarget=(id:string)=>{
-    remember();change(f=>({...f,nodes:f.nodes.filter(n=>n.id!==id),edges:f.edges.filter(e=>e.source!==id&&e.target!==id)}))
+  function locate(nodes:FlowNode[]){
+    if(!nodes.length)return
+    change(f=>selectNodes(f,new Set(nodes.map(n=>n.id))))
+    if(innerWidth<1030)sidebar(false)
+    requestAnimationFrame(()=>void api.fitView({...fitOptions,nodes,duration:240}))
+  }
+  function remove(nodes:FlowNode[],edges:Flow['edges']=[]){
+    if(!nodes.length&&!edges.length)return
+    if(locked)return toast('请先解锁画布位置')
+    remember()
+    change(f=>withoutItems(f,nodes,edges))
+  }
+  function copy(nodes:FlowNode[]){
+    if(!nodes.length)return
+    copyToClipboard(fragment(flow,nodes))
+    toast('已复制 '+nodes.length+' 个节点，可在两种画布中粘贴')
+  }
+  function paste(source=clipboard,center:XYPosition|undefined=viewportCenter(),duplicate=false){
+    if(!source)return toast('请先复制画布节点')
+    try{
+      const next=insertFragment(flow,source,duplicate?undefined:center)
+      remember()
+      change(()=>next)
+      if(innerWidth<1030)sidebar(false)
+    }catch(e){report(e as Error)}
+  }
+  function duplicate(nodes:FlowNode[]){
+    if(nodes.length)paste(fragment(flow,nodes),undefined,true)
+  }
+  function collapse(nodes:FlowNode[]){
+    const ids=new Set(nodes.map(n=>n.id))
+    const collapsed=nodes.some(n=>!n.data.collapsed)
+    remember()
+    change(f=>({...f,nodes:f.nodes.map(n=>ids.has(n.id)?{...n,data:{...n.data,collapsed}}:n)}))
   }
   function nodeMenu(id:string,e:MouseEvent){
     const n=flow.nodes.find(n=>n.id===id)!
-    const items:MenuItem[]=[
-      {label:n.data.collapsed?'展开节点':'收起节点',icon:n.data.collapsed?ChevronDown:ChevronUp,run:()=>update(id,{collapsed:!n.data.collapsed})},
-      {label:'重命名',icon:Pencil,run:()=>rename(id)},
-      {label:'复制节点',icon:Copy,run:()=>add(n.data.kind,{x:n.position.x+32,y:n.position.y+36},n.data)},
-      {label:'删除节点',icon:Trash2,danger:true,run:()=>clearTarget(id),key:'Del'},
-    ]
-    popup({x:e.clientX,y:e.clientY+5,items})
+    const nodes=n.selected?selected:[n]
+    const label=nodes.length>1?nodes.length+' 个节点':'节点'
+    const expand=nodes.every(node=>node.data.collapsed)
+    const items:MenuItem[]=[{label:(expand?'展开':'收起')+label,icon:expand?ChevronDown:ChevronUp,run:()=>collapse(nodes)}]
+    if(nodes.length===1)items.push({label:'重命名',icon:Pencil,run:()=>rename(id),key:'F2'})
+    items.push(
+      {label:'聚焦'+label,icon:Scan,run:()=>locate(nodes),key:'Shift F'},
+      {label:'复制'+label,icon:Copy,run:()=>copy(nodes),key:'Ctrl C'},
+      {label:'创建副本',icon:Plus,run:()=>duplicate(nodes),key:'Ctrl D'},
+      {label:'删除'+label,icon:Trash2,danger:true,run:()=>remove(nodes),disabled:locked,key:'Del'},
+    )
+    popup({x:e.clientX,y:e.clientY+5,items,width:220})
   }
   function pop(e:MouseEvent,items:MenuItem[]){
     const r=e.currentTarget.getBoundingClientRect()
@@ -242,7 +336,7 @@ function StudioApp(){
       const incoming=readFlow(JSON.stringify(raw))
       load(incoming.mode,incoming.flow)
       toast('工作流已打开')
-    } catch {toast('请选择有效的 Matr Studio 工作流 JSON（5 MB 以内）')}
+    } catch(e){report(e as Error)}
   }
   async function exportFile(){
     try {
@@ -264,7 +358,8 @@ function StudioApp(){
       return toast('视频模型请切换到生视频工作流')
     if(m.kind==='checkpoint'&&mode==='video'&&['SD 1.5','SDXL','Wan 2.2'].includes(m.family))
       return toast('请选择 MiniMax H3 或 Wan 2.1 文生视频底模')
-    const item=chosen||flow.nodes.find(n=>n.data.kind===(m.kind==='vae'?'vae':'model'))
+    const item=chosen||branch.model
+    const active=!item||item.id===branch.model?.id
     const base=models.find(model=>model.id===item?.data.model)
     const mismatch=m.kind==='lora'&&base&&base.family!=='未识别'&&m.family!=='未识别'&&m.family!==base.family
     if(m.kind==='lora'){
@@ -277,11 +372,10 @@ function StudioApp(){
       }else add('lora',undefined,{layers:[layer]})
     }else if (item){
       update(item.id,{model:m.id})
-      if(m.kind==='checkpoint'&&mode==='video'&&['MiniMax H3','Wan 2.1'].includes(m.family))
-        setOptions(p=>({...p,videoFamily:'auto'}))
     }
     else add(m.kind==='vae'?'vae':'model',undefined,{model:m.id})
-    if(m.kind==='checkpoint'&&base?.id!==m.id){
+    if(active&&m.kind==='checkpoint'&&base?.id!==m.id){
+      if(mode==='video'&&['MiniMax H3','Wan 2.1'].includes(m.family))setOptions(p=>({...p,videoFamily:'auto'}))
       if(mode==='image')setOptions(p=>({...p,imageFamily:'auto',imageLayout:'auto',imageVae:'',clipL:'',clipG:''}))
       if(mode==='video'||m.component==='diffusion_model'){open('components');return}
     }
@@ -295,13 +389,25 @@ function StudioApp(){
   function enlarge(m:Mode,product?:Product){view(product);show(m);open('media')}
   const assist=flow.nodes.find(n=>n.id===target)
   function findNodes(){sidebar(true);search(n=>n+1)}
-  function arrange(){remember();change(f=>({...f,nodes:arranged(f,mode)}));fit()}
+  function arrange(){
+    if(locked)return toast('请先解锁画布位置')
+    const nodes=arranged(flow,mode)
+    if(nodes.some((n,i)=>n.position.x!==flow.nodes[i].position.x||n.position.y!==flow.nodes[i].position.y)){
+      remember()
+      change(f=>({...f,nodes}))
+    }
+    fit()
+  }
   function record(result:Job){
     history(prev=>[result,...prev.filter(j=>!result.runId||j.runId!==result.runId)].slice(0,50))
   }
   async function launch(confirmed=false){
     if(!flow.nodes.length)return toast('请先添加节点')
     if(environment.busy||!rt?.found||!card||!gpu?.available){open('settings');return}
+    if(branch.model&&!selectedBase){
+      pick({node:branch.model.id,kind:'checkpoint'})
+      return
+    }
     const start:Job={mode,id:uid(),flow:slim(flow),time:Date.now(),status:'done',demo:false}
     const args=parameters(mode,models,options,h3,selectedBase)
     if('imageFamily' in args&&((args.imageSplit&&(!args.vae||!args.clipL))||
@@ -329,6 +435,8 @@ function StudioApp(){
         trustedRoot:rt.root,trustedPython:rt.python,mode,options:args,flow:start.flow
       })
       record({...start,files:response.products.map(p=>p.file)})
+      const result=response.products[0]?.file
+      if(link?.mode===mode&&result)linkShot(current=>current?.id===link.id?{...current,result}:current)
       await refreshProducts()
       toast(`生成完成 · ${response.products.length} 个作品 · 推理 ${response.seconds.toFixed(1)} 秒`)
     }catch(e){
@@ -342,7 +450,7 @@ function StudioApp(){
   }
   function run(){
     if(testing)return toast('正在检测 CUDA')
-    if(task){release().then(toast).catch(report);return}
+    if(task)return toast('本地任务正在运行，可在任务记录中查看进度')
     if(engine==='cloud')open('cloud')
     else void launch()
   }
@@ -356,38 +464,116 @@ function StudioApp(){
     void refreshProducts()
   }
   function local(){compute('local');close();toast('已切换到本地算力')}
+  function restore(j:Job){
+    load(j.mode,j.flow,!!j.inference)
+    if(j.cloud){applyCloud(j.cloud);open('cloud')}
+    else {
+      if(j.inference){
+        const cfg={...defaults,...j.inference}
+        setOptions(p=>({...p,...components(j.mode,cfg)}))
+      }
+      compute('local')
+      close()
+    }
+    toast('已恢复任务中的工作流，可撤销')
+  }
   function toggle(key:keyof typeof prefs){setPrefs(p=>({...p,[key]:!p[key]}))}
+  function editPrompt(id:string){select(id);open('prompt')}
+  function selectAll(){change(f=>selectNodes(f,new Set(f.nodes.map(n=>n.id))))}
+  function commands(){
+    const items:Command[]=[]
+    if(branch.positive)items.push({label:'编辑正向提示词',keywords:'prompt 正面',icon:Sparkles,run:()=>editPrompt(branch.positive!.id)})
+    if(branch.negative&&!(mode==='video'&&h3))items.push({label:'编辑负向提示词',keywords:'negative prompt 负面',icon:Sparkles,run:()=>editPrompt(branch.negative!.id)})
+    if(branch.sampler)items.push({label:'更换随机种子',keywords:'seed 随机数',icon:Dices,run:()=>{
+      const seed=Math.floor(Math.random()*4294967296)
+      update(branch.sampler!.id,{seed})
+      toast('采样种子已更新为 '+seed)
+    }})
+    if(selected.length)items.push(
+      {label:'聚焦选中节点',icon:Scan,key:'Shift F',run:()=>locate(selected)},
+      {label:'创建选中节点的副本',icon:Copy,key:'Ctrl D',run:()=>duplicate(selected)},
+      {label:'复制选中节点',icon:Copy,key:'Ctrl C',run:()=>copy(selected)})
+    if(clipboard)items.push({label:'粘贴画布节点',icon:Plus,key:'Ctrl V',run:()=>paste()})
+    items.push(
+      {label:'放大预览',icon:Maximize2,keywords:'查看最新作品',run:()=>enlarge(mode,latest[mode])},
+      {label:'模型库',icon:Box,keywords:'导入本地底模',run:()=>pick({kind:'all'})},
+      {label:'LoRA 库',icon:Layers,keywords:'叠加',run:()=>pick({kind:'lora'})},
+      {label:'在线模型',icon:Download,keywords:'下载 魔搭 Hugging Face ModelScope',run:()=>pick({kind:'all',online:true})},
+      {label:'配套下载与模型组件',icon:Box,keywords:'VAE CLIP 编码器',run:()=>open('components')},
+      {label:'作品库',icon:Images,keywords:'收藏',run:()=>open('gallery')},
+      {label:'任务记录',icon:History,keywords:'历史 恢复 进度',run:()=>open('history')},
+      {label:'打开输出目录',icon:FolderOpen,keywords:'作品 文件夹',run:()=>native('openOutputs').catch(report)},
+      {label:'切换到生图',icon:Image,key:'Ctrl 1',run:()=>switchMode('image')},
+      {label:'切换到生视频',icon:Film,key:'Ctrl 2',run:()=>switchMode('video')},
+      {label:'漫剧工作台',icon:Clapperboard,key:'Ctrl 3',keywords:'分镜 字幕 剧本',run:goStory},
+      {label:'推理设置',icon:Settings2,keywords:'安装 CUDA GPU 升级',run:()=>open('settings')},
+      {label:'Matr Verse 云端算力',icon:Cloud,run:()=>open('cloud')},
+      {label:'打开工作流',icon:FolderOpen,key:'Ctrl O',run:importFile},
+      {label:'保存工作流',icon:Save,key:'Ctrl S',run:()=>save()},
+      {label:'导出工作流 JSON',icon:FileJson,run:exportFile},
+      {label:'重命名工作流',icon:Pencil,run:()=>rename()},
+      {label:'适应画布',icon:Scan,key:'F',run:fit},
+      {label:'自动排列',icon:LayoutGrid,run:arrange},
+      {label:showSide?'收起节点库':'展开节点库',icon:PanelLeftOpen,key:'Ctrl B',run:()=>sidebar(!showSide)},
+      {label:(prefs.map?'隐藏':'显示')+'小地图',icon:Map,run:()=>toggle('map')},
+      {label:'帮助与快捷键',icon:CircleHelp,key:'?',run:()=>open('help')})
+    return items
+  }
   useEffect(()=>{
     function keyboard(e:KeyboardEvent){
-      if(dialog||menu||e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))return
+      if(dialog||menu||e.defaultPrevented||e.isComposing||e.keyCode===229||e.altKey||document.querySelector('.backdrop'))return
       const ctrl=e.ctrlKey||e.metaKey, key=e.key.toLowerCase()
-      if(ctrl&&key==='s')save()
-      else if(ctrl&&key==='o')importFile()
-      else if(ctrl&&key==='z')revert(e.shiftKey)
-      else if(ctrl&&key==='y')revert(true)
-      else if(ctrl&&key==='enter')run()
-      else if(key==='/')findNodes()
-      else if(!ctrl&&key==='f')fit()
+      const field=e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]')
+      const inline=field&&field.closest('.prompt')
+      if(field&&!(ctrl&&key==='s'||inline&&ctrl&&key==='enter'))return
+      if(storyActive&&!(ctrl&&['1','2','k','f'].includes(key)||key==='?'))return
+      if(e.repeat&&!['z','y'].includes(key)){
+        if(ctrl&&['s','o','d','enter'].includes(key))e.preventDefault()
+        return
+      }
+      if(ctrl){
+        if(key==='k')open('commands')
+        else if(key==='3')goStory()
+        else if(key==='f')open('locate')
+        else if(key==='b')sidebar(!showSide)
+        else if(key==='1'||key==='2')switchMode(key==='1'?'image':'video')
+        else if(key==='a')selectAll()
+        else if(key==='c'&&selected.length)copy(selected)
+        else if(key==='d')duplicate(selected)
+        else if(key==='v')paste()
+        else if(key==='s')save()
+        else if(key==='o')importFile()
+        else if(key==='z')revert(e.shiftKey)
+        else if(key==='y')revert(true)
+        else if(key==='enter')run()
+        else return
+      }else if(key==='/')findNodes()
+      else if(key==='?')open('help')
+      else if(key==='f')e.shiftKey?locate(selected):fit()
+      else if(key==='f2')rename(selected.length===1?selected[0].id:'')
+      else if(key==='delete'||key==='backspace')remove(selected,selectedEdges)
+      else if(key==='escape'&&showSide&&innerWidth<1030)sidebar(false)
+      else if(key==='escape'&&(selected.length||selectedEdges.length))change(f=>selectNodes(f,new Set()))
       else return
       e.preventDefault()
     }
     window.addEventListener('keydown',keyboard)
     return ()=>window.removeEventListener('keydown',keyboard)
   })
-  return <Studio.Provider value={{downloads,models,mode,products,latest,phase,h3:mode==='video'&&h3,settings:()=>open('components'),progress:task?.mode===mode?progress:0,starred,update,menu:pop,openMenu:popup,nodeMenu,pick,enlarge,star,editPrompt:id=>{
-    select(id);edit(flow.nodes.find(n=>n.id===id)?.data.prompt??'');open('prompt')
-  },toast,add}}>
+  return <Studio.Provider value={{downloads,models,mode,products,latest,phase,h3:mode==='video'&&h3,settings:()=>open('components'),progress:task?.mode===mode?progress:0,starred,update,menu:pop,openMenu:popup,nodeMenu,pick,enlarge,star,editPrompt,toast,add}}>
     <main>
       <header className="app-bar">
         <Logo/>
         <nav>
-          <button className="active" onClick={fit}><Workflow/>创作工作台</button>
+          <button className={storyActive?'':'active'} onClick={()=>{if(storyActive)showStory(false);else fit()}}><Workflow/>创作工作台</button>
+          <button className={storyActive?'active':''} title="漫剧工作台 (Ctrl+3)" onClick={goStory}><Clapperboard/>漫剧工作台</button>
           <button onClick={()=>pick({kind:'all'})}><Box/>模型库{downloading(downloads.transfer)&&<i className="library-activity" title="正在下载模型"/>}</button>
           <button onClick={()=>pick({kind:'lora'})}><Layers/>LoRA 库</button>
           <button onClick={()=>open('history')}><History/>任务记录</button>
           <button onClick={()=>open('gallery')}><Images/>作品库</button>
         </nav>
         <div className="system">
+          <button className="quick-open" title={(storyActive?'漫剧':'画布')+'快捷操作 (Ctrl+K)'} aria-label="快捷操作" onClick={()=>open('commands')}><Search size={16}/><span>快捷操作</span><kbd>Ctrl K</kbd></button>
           <div className="compute" aria-label="算力选择">
             <button className={'engine '+(engine==='local'?'selected'+(card&&rt?.found?'':' pending'):'')} onClick={local}><i/>本地算力</button>
             <button className={'engine '+(engine==='cloud'?'selected cloud':'')} onClick={()=>open('cloud')} title="Matr Verse 云端算力"><Cloud size={16}/>云端算力</button>
@@ -400,8 +586,10 @@ function StudioApp(){
           <button className="icon" title="设置" onClick={()=>open('settings')}><Settings2 size={19}/></button>
         </div>
       </header>
-      <div className="workspace">
-        {showSide&&<Side toggle={()=>sidebar(false)} find={find} compact={innerHeight<850}/>}
+      <StoryDesk active={storyActive} blocked={!!(dialog||menu)} refresh={refreshProducts} send={sendShot}
+        palette={dialog==='commands'||dialog==='locate'?dialog:undefined} searchShots={()=>open('locate')} closePalette={close}/>
+      <div className={'workspace'+(storyActive?' workspace-behind':'')} inert={storyActive} aria-hidden={storyActive}>
+        {showSide&&<Side toggle={()=>sidebar(false)} find={find} compact={compact}/>}
         <div className="work-area">
           <header className="toolbar">
             <div className="work-tools">
@@ -417,19 +605,19 @@ function StudioApp(){
               <button className="tool" title="保存至本机 (Ctrl+S)" onClick={()=>save()}><Save size={16}/><span>保存</span></button>
               <button className="tool" title="导出 JSON" onClick={exportFile}><FileDown size={16}/><span>导出</span></button>
               <i className="sep"/>
-              <button className="icon" title="撤销 (Ctrl+Z)" disabled={!undo.current.length} onClick={()=>revert()}><Undo2 size={17}/></button>
-              <button className="icon" title="重做 (Ctrl+Y)" disabled={!redo.current.length} onClick={()=>revert(true)}><Redo2 size={17}/></button>
+              <button className="icon" title="撤销 (Ctrl+Z)" disabled={!stack.undo.length} onClick={()=>revert()}><Undo2 size={17}/></button>
+              <button className="icon" title="重做 (Ctrl+Y)" disabled={!stack.redo.length} onClick={()=>revert(true)}><Redo2 size={17}/></button>
             </div>
             <div className="tabs">
-              <button className={mode==='image'?'chosen':''} onClick={()=>switchMode('image')}><Image size={16}/>生图</button>
-              <button className={mode==='video'?'chosen':''} onClick={()=>switchMode('video')}><Film size={16}/>生视频</button>
+              <button className={mode==='image'?'chosen':''} title="生图 (Ctrl+1)" onClick={()=>switchMode('image')}><Image size={16}/>生图</button>
+              <button className={mode==='video'?'chosen':''} title="生视频 (Ctrl+2)" onClick={()=>switchMode('video')}><Film size={16}/>生视频</button>
             </div>
             <div className="run-zone">
               {loaded&&!task&&!testing?<button className="queue" title="释放本地模型和显存" onClick={()=>release().then(toast).catch(report)}><Monitor size={16}/>释放显存</button>:
                 <button className="queue" title="推理设置" onClick={()=>open('settings')}><Settings2 size={16}/><span>{environment.busy?'配置中…':rt&&!rt.found?'安装推理环境':'推理设置'}</span></button>}
               <button className="queue queue-counter" title="任务记录" onClick={()=>open('history')}><ListVideo size={17}/><span>任务队列</span><b>{task?1:0}</b></button>
               <div className={'run '+(task?'stop':'')}>
-                <button disabled={testing} title={task?'停止推理并释放显存':'运行工作流 (Ctrl+Enter)'} onClick={run}>{task?<><Square size={13} fill="currentColor"/>停止 {progress}%</>:<><Play size={14} fill="currentColor"/>{testing?'检测中':engine==='local'?'运行':'云端任务'}</>}</button>
+                <button disabled={testing} title={task?'停止'+(task.mode==='image'?'生图':'生视频')+'并释放显存':'运行工作流 (Ctrl+Enter)'} onClick={()=>task?release().then(toast).catch(report):run()}>{task?<><Square size={13} fill="currentColor"/>停止 {progress}%</>:<><Play size={14} fill="currentColor"/>{testing?'检测中':engine==='local'?'运行':'云端任务'}</>}</button>
                 <button title="运行方式" onClick={e=>pop(e,[
                   {label:'本地算力',icon:Monitor,checked:engine==='local',run:local},
                   {label:'Matr Verse 云端算力',icon:Cloud,checked:engine==='cloud',run:()=>open('cloud')}
@@ -437,10 +625,23 @@ function StudioApp(){
               </div>
             </div>
           </header>
+          {link&&link.mode===mode&&<div className="story-link">
+            <button onClick={goStory}><ChevronLeft size={15}/>返回分镜</button>
+            <span>{link.title}</span>
+            {link.result?<button className="btn push" onClick={()=>{link.attach(link.result!);goStory()}}>将本次首件作品用于此镜</button>:
+              <span className="push">已应用镜头参数，运行后可将作品送回分镜</span>}
+          </div>}
           <Canvas flow={flow} showSide={showSide} toggle={()=>sidebar(!showSide)} find={findNodes}
-            remember={remember} onNodesChange={changes=>change(f=>({...f,nodes:applyNodeChanges(changes,f.nodes)}))}
+            locked={locked} toggleLock={()=>lock(!locked)} pasteAt={clipboard?p=>paste(clipboard,p):undefined}
+            selection={{count:selected.length,duplicate:()=>duplicate(selected),focus:()=>locate(selected),
+              remove:()=>remove(selected,selectedEdges),clear:()=>change(f=>selectNodes(f,new Set()))}}
+            remember={remember} onNodesChange={changes=>{
+              if(changes.some(c=>c.type==='position'&&c.dragging===undefined&&c.position))remember('nudge')
+              change(f=>({...f,nodes:applyNodeChanges(changes,f.nodes)}))
+            }}
             onEdgesChange={changes=>change(f=>({...f,edges:applyEdgeChanges(changes,f.edges)}))}
             onConnect={c=>{
+              if(flow.edges.some(e=>e.target===c.target&&e.targetHandle===c.targetHandle&&e.source===c.source))return
               remember()
               change(f=>({...f,edges:[...f.edges.filter(e=>e.target!==c.target||e.targetHandle!==c.targetHandle),connect(c.source,c.target,c.sourceHandle!.slice(4) as Signal)]}))
             }}
@@ -454,21 +655,10 @@ function StudioApp(){
     {toastMsg&&<div role="status" className="toast" onClick={()=>say('')}>{toastMsg}</div>}
     {dialog==='library'&&<Library request={request} current={chosen?(request.index==null?chosen.data.model:chosen.data.layers?.[request.index].model):undefined}
       setModels={rememberModels} close={close} apply={apply} used={used}/>}
-    {dialog==='cloud'&&<CloudDialog mode={mode} value={drafts[mode]} prompt={flow.nodes.find(n=>n.data.kind==='positive')?.data.prompt??''}
+    {!storyActive&&(dialog==='commands'||dialog==='locate')&&<Commands flow={flow} actions={commands()} locate={locate} findOnly={dialog==='locate'} close={close}/>}
+    {dialog==='cloud'&&<CloudDialog mode={mode} value={drafts[mode]} prompt={branch.positive?.data.prompt??''}
       onSave={applyCloud} onResult={cloudResult} onLocal={local} onClose={close}/>}
-    {(dialog==='gallery'||dialog==='history')&&<Results view={dialog} jobs={jobs} close={close} restore={j=>{
-      load(j.mode,j.flow)
-      if(j.cloud){applyCloud(j.cloud);open('cloud')}
-      else {
-        if(j.inference){
-          const cfg=j.inference
-          setOptions(p=>j.mode==='image'?{...p,imageVae:cfg.imageVae,imageFamily:cfg.imageFamily||'auto',imageLayout:cfg.imageLayout||'auto',clipL:cfg.clipL||'',clipG:cfg.clipG||''}:
-            {...p,videoFamily:cfg.videoFamily,h3Vae:cfg.h3Vae,h3Encoder:cfg.h3Encoder,wanVae:cfg.wanVae,wanEncoder:cfg.wanEncoder})
-        }
-        local()
-      }
-      toast('已恢复任务中的工作流')
-    }}/>}
+    {(dialog==='gallery'||dialog==='history')&&<Results view={dialog} jobs={jobs} close={close} restore={restore} running={task} progress={progress} phase={phase}/>}
     {dialog==='rename'&&<Modal title={target?'重命名节点':'重命名工作流'} width={420} close={close}>
       <form onSubmit={e=>{
         e.preventDefault();if(!input.trim())return
@@ -480,22 +670,8 @@ function StudioApp(){
         <div className="modal-foot"><button type="button" className="btn" onClick={close}>取消</button><button className="btn primary" disabled={!input.trim()}>确定</button></div>
       </form>
     </Modal>}
-    {dialog==='prompt'&&assist&&<Modal title={spec(assist.data.kind).name} icon={Sparkles} close={close}>
-      <div className="modal-body">
-        <textarea className="big-prompt" value={input} onChange={e=>edit(e.target.value)} placeholder="输入文本" spellCheck={false} autoFocus/>
-        {['positive','negative'].includes(assist.data.kind)&&<div className="chips">
-          {(assist.data.kind==='negative'?['low quality','blurry','noise','watermark','bad anatomy','overexposed']:['anime style','cinematic lighting','film grain','soft sunlight','wide angle','4K','depth of field']).map(v=>
-            <button key={v} className={input.includes(v)?'chosen':''} onClick={()=>edit(input.split(',').map(s=>s.trim()).includes(v)?input.split(',').map(s=>s.trim()).filter(s=>s!==v).join(', '):input+(input?', ':'')+v)}>{v}</button>)}
-        </div>}
-      </div>
-      <div className="modal-foot"><span className="hint">{input.length} 字符</span><button className="btn push" onClick={close}>取消</button><button className="btn primary" onClick={()=>{update(target,{prompt:input});close()}}>应用</button></div>
-    </Modal>}
-    {dialog==='media'&&<Modal title={viewing?.file??(display==='image'?'夏日海风 · 示例图':'晴空海岸 · 示例视频')} width={display==='image'?680:1008} close={close}>
-      <div className="viewer">{display==='image'?<img src={viewing?.url??media.image} alt={viewing?.file??'夏日海风'}/>:<video controls muted loop autoPlay src={viewing?.url??media.video}/>}</div>
-      <div className="modal-foot"><span className="hint">{viewing?formatSize(viewing.bytes):display==='image'?'PNG · 1122 × 1402':'WebM · 960 × 540 · 24 fps · 4 秒'}</span>
-        <button className="btn push" onClick={()=>star(viewing?.file??display)}><Heart size={16} fill={starred[viewing?.file??display]?'#ef6076':'none'}/>{starred[viewing?.file??display]?'已收藏':'收藏'}</button>
-        <button className="btn primary" onClick={()=>viewing?native('exportProduct',viewing.file).then(ok=>{if(ok)toast('作品已另存')}).catch(report):downloadMedia(display)}><Download size={16}/>另存为</button></div>
-    </Modal>}
+    {dialog==='prompt'&&assist&&<PromptEditor node={assist} close={close} apply={value=>{update(target,{prompt:value});close()}}/>}
+    {dialog==='media'&&<MediaViewer mode={display} product={viewing} jobs={jobs} close={close} restore={restore}/>}
     {dialog==='trust'&&<Modal title="确认本地推理环境" icon={Monitor} width={590} close={close}>
       <div className="modal-body">
         <div className="note">将启动以下目录中的 Python 与 ComfyUI 代码。请只运行你信任的安装。更换路径后将再次确认。</div>
@@ -509,11 +685,17 @@ function StudioApp(){
     {(dialog==='settings'||dialog==='components')&&<Settings mode={mode} base={selectedBase} downloads={downloads} environment={environment} initialTab={dialog==='components'?'models':'local'} rt={rt} gpu={gpu} options={options} setOptions={setOptions} prefs={prefs} toggle={toggle}
       close={close} cloud={()=>open('cloud')} busy={!!task||testing} loaded={loaded} detect={detect} scan={()=>scan()} probe={probe}
       release={release} models={models} h3={h3}/>}
-    {dialog==='help'&&<Modal title="帮助与快捷键" icon={CircleHelp} width={468} close={close}>
+    {dialog==='help'&&<Modal title="帮助与快捷键" icon={CircleHelp} width={700} close={close}>
       <div className="modal-body shortcuts">
-        <div className="note">在节点库中点击或拖入节点，连接相同颜色的端口。双击标题可收起节点，右键打开节点菜单。</div>
-        {[['搜索节点','/'],['移动画布','空格 + 拖动'],['缩放画布','滚轮'],['适应画布','F'],['打开 / 保存','Ctrl + O / S'],['撤销 / 重做','Ctrl + Z / Y'],['删除选中项','Delete'],['运行工作流','Ctrl + Enter']].map(([a,b])=>
-        <p key={a}>{a}<kbd className="push">{b}</kbd></p>)}
+        <div className="note">{storyActive?'每行写一个镜头，用竖线分隔画面、角色、台词和秒数。按 Ctrl+F 搜索分镜，拖动分镜调整顺序。按 Ctrl+S 保存本机草稿，导出工程可保留独立副本。':'拖入节点，连接同色端口。框选多个节点后可一起复制，所选节点之间的连线会保留。双击标题收起节点，右键查看更多操作。'}</div>
+        <div className="shortcut-grid">
+          {[['快捷操作','Ctrl + K'],['定位节点或分镜','Ctrl + F'],['搜索节点库','/'],['展开或收起节点库','Ctrl + B'],
+            ['切换生图 / 生视频','Ctrl + 1 / 2'],['打开 / 保存','Ctrl + O / S'],['适应画布 / 聚焦选中','F / Shift + F'],['移动画布','空格 + 拖动'],
+            ['全选 / 取消选择','Ctrl + A / Esc'],['复制 / 粘贴节点','Ctrl + C / V'],['创建副本','Ctrl + D'],['重命名节点或工作流','F2'],
+            ['删除选中项','Delete'],['撤销 / 重做','Ctrl + Z / Y'],['运行工作流','Ctrl + Enter'],['在提示词助手内应用','Ctrl + Enter'],
+            ['切换预览作品','← / →'],['打开漫剧工作台','Ctrl + 3'],['切换分镜 / 播放','← → / 空格'],['帮助与快捷键','?']].map(([a,b])=>
+            <p key={a}>{a}<kbd className="push">{b}</kbd></p>)}
+        </div>
       </div>
     </Modal>}
   </Studio.Provider>

@@ -7,6 +7,7 @@ import {
 import { Cover, downloadMedia, Dropdown, media, Numeric, Range, Switch, useStudio } from './ui'
 import { colors, signalNames, spec, type Signal, type Mode, type FlowNode, type Inputs, type Layer } from './workflows'
 import { formatSize } from './catalog'
+import { aspect, sizeChoices } from './sizes'
 import { native, notify, report } from './native'
 import './nodes.css'
 
@@ -132,14 +133,18 @@ function VideoOutput({data,h3}:{data:Inputs;h3:boolean}){
   </div>
 }
 function Size({id,data}:{id:string;data:Inputs}){
-  const {update,h3}=useStudio()
+  const {update,h3,openMenu}=useStudio()
   const video=data.kind==='videoSize'
   const step=video?(h3?32:16):8
+  const w=data.w!,h=data.h!
+  const ratio=aspect(w,h)
+  const warning=video?'':(w%8||h%8)?'宽高需为 8 的倍数':
+    w*h*data.batch!>16_777_216?'批次总像素超限':''
   return <div className="size-body">
     <div className="dimensions nodrag">
-      <label>宽度<div className="field"><Numeric value={data.w!} min={64} max={4096} step={step} label="宽度" set={w=>update(id,{w})}/></div></label>
-      <button title="交换宽高" className="icon" onClick={()=>update(id,{w:data.h,h:data.w})}><ArrowLeftRight size={16}/></button>
-      <label>高度<div className="field"><Numeric value={data.h!} min={64} max={4096} step={step} label="高度" set={h=>update(id,{h})}/></div></label>
+      <label>宽度<div className="field"><Numeric value={w} min={64} max={4096} step={step} label="宽度" set={w=>update(id,{w})}/></div></label>
+      <button title="交换宽高" className="icon" disabled={w===h} onClick={()=>update(id,{w:h,h:w})}><ArrowLeftRight size={16}/></button>
+      <label>高度<div className="field"><Numeric value={h} min={64} max={4096} step={step} label="高度" set={h=>update(id,{h})}/></div></label>
     </div>
     {!video?<div className="batch nodrag">批次大小<div className="field">
       <button title="减少数量" onClick={()=>update(id,{batch:Math.max(1,data.batch!-1)})}><Minus size={13}/></button>
@@ -152,7 +157,19 @@ function Size({id,data}:{id:string;data:Inputs}){
         <Dropdown value={String(data.fps)} options={['12','16','24','25','30','48','60']} label="帧率" set={fps=>update(id,{fps:+fps})}/>}</label>
     </div>}
     {video&&<VideoOutput data={data} h3={h3}/>}
-    <Port signal="latent" out/>
+    <div className="size-footer">
+      <button className={'size-preset nodrag'+(warning?' invalid':'')} aria-haspopup="menu" aria-label={'尺寸预设 '+(warning||ratio)}
+        title={warning?warning+'，点击选择尺寸预设':'选择尺寸预设，像素倍数以当前尺寸为基准'}
+        onClick={e=>{
+          const r=e.currentTarget.getBoundingClientRect()
+          const items=sizeChoices(data,step,(w,h)=>update(id,{w,h}))
+          const above=r.top-items.length*36-18
+          openMenu({x:r.left,y:above>6?above:r.bottom+4,width:292,items})
+        }}>
+        {warning||<>尺寸预设 <b>{ratio}</b></>}<ChevronDown size={14}/>
+      </button>
+      <Port signal="latent" out/>
+    </div>
   </div>
 }
 function Sampler({id,data}:{id:string;data:Inputs}){

@@ -26,6 +26,9 @@
 .note {font-size:12.5px;background:#f4f7fd;color:#586e8e;border-radius:8px;padding:13px 16px;line-height:1.8;margin-top:14px}
 .shortcuts .note {margin:6px 0}
 .shortcuts p {min-height:43px}
+.shortcut-grid {display:grid;grid-template-columns:1fr 1fr;column-gap:30px}
+.shortcut-grid p {font-size:13px;color:#394861}
+@media(max-width:660px){.shortcut-grid {grid-template-columns:1fr}}
 .shortcuts kbd {color:#546782;padding:2px 8px;background:#f4f6fa;border-radius:5px;border:1px solid #e7ecf4}
 .viewer {min-height:0;background:#f0f3f9;display:grid;place-items:center}
 .viewer img,.viewer video {display:block;max-width:100%;max-height:calc(90dvh - 126px);object-fit:contain}

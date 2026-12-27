@@ -85,7 +85,12 @@ input[type=range]::-moz-range-thumb {appearance:none;background:white;border:2px
 .batch .field {width:129px;padding:0 2px}
 .batch .field input {text-align:center}
 .batch .field button {width:30px;height:30px;flex:none;display:grid;place-items:center}
-.size-body .socket {margin:7px -16px 0}
+.size-footer {display:flex;align-items:center;justify-content:space-between;margin-top:7px}
+.size-footer .socket {margin-right:-16px}
+.size-preset {display:flex;align-items:center;gap:6px;color:var(--blue);height:27px;margin-left:-6px;padding:0 6px;font-size:12.5px;font-weight:550;border-radius:6px}
+.size-preset:hover {background:var(--tint)}
+.size-preset b {font-variant-numeric:tabular-nums;font-weight:650}
+.size-preset.invalid {color:#b12742;background:#ffebef}
 .prompt {padding:1px 14px 5px}
 .prompt textarea {padding:10px 12px;display:block;resize:none;width:100%;height:158px;color:#36455a;background:#f5f7fa;border:1px solid #e7ebf2;border-radius:8px;line-height:1.59;font-size:14px;font-weight:500;letter-spacing:.04px;scrollbar-width:thin}
 .prompt-tools {display:flex;align-items:center;gap:7px;height:40px;margin-top:1px}

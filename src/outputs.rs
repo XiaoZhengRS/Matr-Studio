@@ -136,7 +136,12 @@ fn open_in(dir: &Path, name: &str) -> io::Result<Media> {
         use std::os::windows::fs::OpenOptionsExt;
         opts.custom_flags(0x0020_0000); // FILE_FLAG_OPEN_REPARSE_POINT
     }
-    let mut file = opts.open(path)?;
+    inspect(opts.open(path)?, ext)
+}
+
+// Shared by the output library and a file explicitly selected in the native importer.
+pub(crate) fn inspect(mut file: File, ext: &str) -> io::Result<Media> {
+    let invalid = || io::Error::new(io::ErrorKind::InvalidData, "作品文件无效或未写入完成。");
     let meta = file.metadata()?;
     let len = meta.len();
     if !meta.is_file() || linked(&meta) || !single_link(&file) || len < 24 {

@@ -49,6 +49,12 @@ nav .active:after {content:'';position:absolute;bottom:-1px;left:0;right:0;heigh
 .memory i {display:block;background:#4b81ff;height:100%;border-radius:4px;transition:width .35s}
 .memory b {color:#4e5b73;font-weight:600;letter-spacing:.08px}
 .workspace {display:flex;min-height:0;flex:1;position:relative}
+.workspace.workspace-behind {position:absolute;inset:60px 0 0;visibility:hidden;pointer-events:none}
+.workspace-behind .react-flow__node {visibility:hidden!important}
+@media(max-height:820px){.workspace.workspace-behind{top:53px}}
+@media(max-width:1570px){.app-bar .memory{display:none!important}}
+@media(max-width:1260px){.app-bar nav{gap:14px}.app-bar nav button svg{display:none}}
+@media(max-width:1000px){.app-bar .logo{width:169px}.app-bar nav button{font-size:12.5px}.app-bar .system{gap:4px}}
 .sidebar {width:var(--side);display:flex;flex:none;flex-direction:column;background:#fff;border-right:1px solid var(--line);z-index:8}
 .sidebar header {height:54px;padding:0 13px 0 20px;flex:none;font-size:15px}
 .sidebar header button {color:#6c7e98}
@@ -70,6 +76,7 @@ kbd {font:500 12px Manrope,sans-serif;color:#8999ae}
 .node-item>svg:first-child {color:var(--tone);stroke-width:1.85}
 .node-item .push {color:#b5c0ce}
 .node-item:hover,.group-name:hover {background:#f2f6fc;color:var(--blue)}
+.node-item.highlighted {background:var(--tint-blue);color:var(--blue);box-shadow:inset 3px 0 var(--tone)}
 .node-item:active {cursor:grabbing}
 .no-nodes {text-align:center;color:var(--muted);margin:40px 0}
 .node-group~.no-nodes {display:none}
@@ -154,7 +161,8 @@ kbd {font:500 12px Manrope,sans-serif;color:#8999ae}
   .app-bar nav button {font-size:13px}
   .app-bar .logo {width:178px}
   .toolbox {left:auto;right:18px;transform:none}
-  .canvas .react-flow__minimap {bottom:74px}
+  .canvas .react-flow__minimap {bottom:13px;right:50%;transform:translateX(50%);padding:1px}
+  .canvas .react-flow__minimap svg {height:36px;width:78px}
 }
 @media (max-width:810px) {
   .app-bar nav button:first-child,.system button[title="帮助与快捷键"],.app-bar .sep,.toolbar .tool,.queue {display:none}
@@ -211,3 +219,11 @@ kbd {font:500 12px Manrope,sans-serif;color:#8999ae}
 .sidebar footer .online-btn:hover {background:#e4edff}
 .app-bar nav .library-activity {width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px #e5eeff}
 .lib-bar .online-btn {min-width:108px}
+.canvas .selection-tools {top:14px;bottom:auto;right:18px;gap:1px}
+.selection-tools strong {font-size:12px;color:var(--blue);margin:0 8px}
+.selection-tools button {height:29px;width:29px}
+.selection-tools button[title^="删除"]:hover:not(:disabled) {color:#d3324d;background:#fff0f3}
+@media(max-width:1080px){.canvas .selection-tools:has(~.cloud-strip) {top:46px}}
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after {transition-duration:0s!important;animation-duration:0s!important}
+}

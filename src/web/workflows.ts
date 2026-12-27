@@ -100,11 +100,64 @@ export function template(mode:Mode):Flow {
 export function initialProject():Project {
   return {mode:'image',image:template('image'),video:template('video')}
 }
-export function canConnect(c:Connection|Edge,nodes:FlowNode[]) {
+// Follow the same input ports as graph::Plan::parse. A canvas can contain
+// disconnected drafts, and the CLIP source may differ from the model source.
+export function activeBranch(flow:Flow,mode:Mode) {
+  const first=(kind:Kind)=>flow.nodes.find(n=>n.data.kind===kind)
+  const source=(target:FlowNode|undefined,port:Signal)=>{
+    if(!target)return
+    const edge=flow.edges.find(e=>e.target===target.id&&e.targetHandle==='in-'+port)
+    return edge&&flow.nodes.find(n=>n.id===edge.source)
+  }
+  const upstream=(target:FlowNode|undefined,port:Signal,kind:Kind)=>{
+    const node=source(target,port)??first(kind)
+    return node?.data.kind===kind?node:undefined
+  }
+  const video=mode==='video'
+  const preview=first(video?'videoPreview':'preview')
+  const sampler=upstream(preview,mode,video?'videoSampler':'sampler')
+  let model=source(sampler,'model')
+  const visited=new Set<string>()
+  while(model?.data.kind==='lora'&&!visited.has(model.id)){
+    visited.add(model.id)
+    model=source(model,'model')
+  }
+  model??=first('model')
+  return {
+    preview,sampler,
+    model:model?.data.kind==='model'?model:undefined,
+    size:upstream(sampler,'latent',video?'videoSize':'size'),
+    positive:upstream(sampler,'positive','positive'),
+    negative:upstream(sampler,'negative','negative')
+  }
+}
+
+// Adding source → target is invalid if target can already reach source,
+// including through other port types and disconnected draft nodes.
+function wouldCycle({source,target}:Connection|Edge,edges:Edge[]) {
+  const outgoing=new Map<string,string[]>()
+  for(const e of edges){
+    const next=outgoing.get(e.source)
+    if(next)next.push(e.target)
+    else outgoing.set(e.source,[e.target])
+  }
+  const seen=new Set<string>(),pending=[target]
+  while(pending.length){
+    const id=pending.pop()!
+    if(id===source)return true
+    if(seen.has(id))continue
+    seen.add(id)
+    pending.push(...(outgoing.get(id)??[]))
+  }
+  return false
+}
+export function canConnect(c:Connection|Edge,nodes:FlowNode[],edges?:Edge[]) {
+  if(typeof c?.sourceHandle!=='string')return false
   const s=nodes.find(n=>n.id===c.source), t=nodes.find(n=>n.id===c.target)
-  const signal=c.sourceHandle?.slice(4) as Signal
+  const signal=c.sourceHandle.slice(4) as Signal
   return !!s && !!t && s!==t && c.sourceHandle==='out-'+signal && c.targetHandle==='in-'+signal &&
-    spec(s.data.kind).outputs.includes(signal) && spec(t.data.kind).inputs.includes(signal)
+    spec(s.data.kind).outputs.includes(signal) && spec(t.data.kind).inputs.includes(signal) &&
+    (!edges||!wouldCycle(c,edges))
 }
 export function slim(flow:Flow): Flow {
   return {
@@ -114,23 +167,41 @@ export function slim(flow:Flow): Flow {
   }
 }
 export function readFlow(raw:string):{mode:Mode;flow:Flow} {
-  const {mode,flow}=JSON.parse(raw) as {mode:Mode;flow:Flow}
+  let parsed:{mode:Mode;flow:Flow}
+  try{parsed=JSON.parse(raw)??{}}catch{throw Error('工作流 JSON 格式错误')}
+  const {mode,flow}=parsed
   if(!['image','video'].includes(mode)||!Array.isArray(flow?.nodes)||flow.nodes.length>300||
     !Array.isArray(flow.edges)||flow.edges.length>1500||typeof flow.name!=='string') throw Error('工作流格式错误')
   const ids=new Set<string>()
-  const nodes=flow.nodes.map(({id,position,data})=>{
-    if(!Object.hasOwn(definitions,data.kind)||typeof id!=='string'||!id||ids.has(id)||
-      !Number.isFinite(position.x)||!Number.isFinite(position.y)) throw Error('无效节点')
+  const utf8=new TextEncoder()
+  const nodes=flow.nodes.map((item,index)=>{
+    const {id,position,data}=item??{}
+    if(typeof data?.kind!=='string'||!Object.hasOwn(definitions,data.kind)||
+      typeof id!=='string'||!id.trim()||utf8.encode(id).length>128||ids.has(id)||
+      !Number.isFinite(position?.x)||!Number.isFinite(position?.y)) throw Error('工作流第 '+(index+1)+' 个节点无效，请检查类型、编号和位置')
     ids.add(id)
     const node=newNode(data.kind,{x:position.x,y:position.y},mode,id)
     const allowed = {...node.data,prompt:'',title:'',collapsed:false}
     for (const [key,val] of Object.entries(data)) {
-      if (!Object.hasOwn(allowed,key) || Array.isArray(val) || val===null || typeof val==='object') continue
-      if(typeof val===typeof allowed[key as keyof Inputs]) Object.assign(node.data,{[key]:val})
+      if (!Object.hasOwn(allowed,key)||key==='layers')continue
+      if(typeof val!==typeof allowed[key as keyof Inputs]||typeof val==='number'&&!Number.isFinite(val))
+        throw Error('节点 '+id+' 的参数 '+key+' 无效')
+      Object.assign(node.data,{[key]:val})
     }
-    if(Array.isArray(data.layers)&&node.data.layers) node.data.layers = data.layers.filter(l=>typeof l?.model==='string'&&typeof l.weight==='number'&&typeof l.enabled==='boolean').map(({model,weight,enabled})=>({model,weight,enabled}))
+    if(node.data.layers&&data.layers!==undefined){
+      if(!Array.isArray(data.layers)||data.layers.some(l=>typeof l?.model!=='string'||!Number.isFinite(l.weight)||typeof l.enabled!=='boolean'))
+        throw Error('节点 '+id+' 的 LoRA 参数无效')
+      node.data.layers=data.layers.map(({model,weight,enabled})=>({model,weight,enabled}))
+    }
     return node
   })
-  const edges=flow.edges.filter(e=>canConnect(e,nodes)).map(e=>connect(e.source,e.target,e.sourceHandle!.slice(4) as Signal))
+  const edges:Edge[]=[]
+  for(const e of flow.edges){
+    if(!canConnect(e,nodes))throw Error('工作流第 '+(edges.length+1)+' 条连线无效，请检查节点和端口')
+    if(edges.some(old=>old.target===e.target&&old.targetHandle===e.targetHandle))
+      throw Error('同一输入端口不能连接多个来源')
+    if(wouldCycle(e,edges))throw Error('工作流存在循环连线')
+    edges.push(connect(e.source,e.target,e.sourceHandle!.slice(4) as Signal))
+  }
   return {mode,flow:{name:flow.name.slice(0,60),nodes,edges}}
 }

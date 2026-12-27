@@ -1,5 +1,5 @@
 import { refreshedModel,type LocalModel } from './catalog'
-import type { Project, Mode, Flow } from './workflows'
+import { activeBranch, type Project, type Mode, type Flow } from './workflows'
 
 export type Runtime = {found:boolean;root?:string;python?:string;torch?:string;comfy?:string;message?:string}
 export type GPU = {
@@ -55,8 +55,8 @@ export function populate(p:Project,models:LocalModel[]):Project{
 }
 export function miniMax(flow:Flow,models:LocalModel[],options:Config){
   if(options.videoFamily!=='auto')return options.videoFamily==='minimax'
-  const first=flow.nodes.find(n=>n.data.kind==='model')
-  return models.find(m=>m.id===first?.data.model)?.family==='MiniMax H3'
+  const {model}=activeBranch(flow,'video')
+  return models.find(m=>m.id===model?.data.model)?.family==='MiniMax H3'
 }
 export function imageFamily(base:LocalModel|undefined,options:Config):'sd15'|'sdxl'{
   if(options.imageFamily!=='auto')return options.imageFamily

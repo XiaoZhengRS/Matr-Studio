@@ -1,94 +1,115 @@
+<div align="center">
+
+<img src="design/matr-studio.png" width="100%" alt="Matr Studio · 海岸边的铅笔分镜逐格变成彩色画面">
+
 # Matr Studio
 
-Windows x64 桌面创作客户端。Rust 负责原生窗口、CUDA 配置、工作流编译、推理进程、作品存储、云端请求与在线升级。界面由系统 WebView2 显示。构建和使用均无需 Node.js 或 npm。
+**在 Windows 上生成图像和视频，把一行行剧本剪成漫剧。**
 
-[下载 v0.4.0 安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.4.0-x64-setup.exe) · [视频工作台](design/video-workspace.png) · [模型库](design/models.png) · [云端参数](design/verse-video.png)
+<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.4.0-x64-setup.exe"><img alt="下载 v0.4.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.4.0-2864ed?style=for-the-badge"></a>
+<a href="design/development.md"><img alt="Rust 与 WebView2" src="https://img.shields.io/badge/Rust-WebView2-203456?style=for-the-badge"></a>
+<a href="design/guide.md#配置本地推理"><img alt="本地 NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA-CUDA-527f1d?style=for-the-badge"></a>
 
-![Matr Studio 生图工作台与本地生成结果](design/image-workspace.png)
+[快速开始](#快速开始)　·　[漫剧工作台](#漫剧工作台)　·　[图像与视频](#图像与视频)　·　[使用指南](design/guide.md)　·　[开发与发布](design/development.md)
 
-## 安装与首次运行
+</div>
 
-1. 安装 `Matr-Studio-0.4.0-x64-setup.exe`，默认位置为 `%LOCALAPPDATA%\Programs\Matr Studio`。安装程序检查 Microsoft Edge WebView2 Runtime。当前用户安装无需管理员权限。
-2. 本地推理需要支持的 NVIDIA 显卡和驱动。只使用云端时可跳过本地配置。没有 Python 或 ComfyUI 时，在 **推理设置 → 本地推理** 点击 **一键安装推理环境**。先核对目标盘的可用空间，可更换目录，下载时可暂停、续传。请保持客户端运行到验证完成。
-3. 已安装 ComfyUI 时，可从自动检测结果或 **选择目录** 指定可信环境并点击 **验证 CUDA**。也可通过 `MATR_COMFY_ROOT` 和 `MATR_COMFY_PYTHON` 指定包含 `main.py` 的目录及 Python 程序。环境变量优先，取消这些覆盖后可切换至客户端安装的版本。
-4. 在 **模型库** 导入文件、扫描文件夹，或选择 **在线模型** 下载。首次发现引擎时自动索引其模型目录。文件名和目录用于推测系列及类别，请核对权重兼容性。选择 **使用**，再从 **LoRA 库** 点击 **叠加**，可逐层设置强度、启用或移除。移动权重后需重新导入和选择。
-5. 切换 **生图** 或 **生视频**，调整参数，点击 **运行** 或按 `Ctrl+Enter`。使用自行安装的引擎时，首次执行前需确认运行路径。生成前的内置预览标为“示例”。完成后可在 **作品库** 放大、播放、收藏、另存或打开目录。在 **任务记录** 可检查错误和恢复配置。
+Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。选中一个镜头，就能改台词、换画面、调时长，再把整部短片导出。
 
-### 独立推理环境
+> [!IMPORTANT]
+> **漫剧工作台、快捷操作和新版作品库已在当前源码中提供。** [公开安装包 v0.4.0](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.4.0-x64-setup.exe) 提供生图、生视频及模型管理。体验本页的新功能，请按[源码运行说明](#从源码运行)启动。
 
-客户端根据所选 GPU 的计算能力和驱动支持的 CUDA 版本，从 [ComfyUI 官方便携版 v0.50.0](https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.50.0) 选择 NVIDIA CUDA 13.0 或 12.6 版本。安装包约 1.8 GiB，首次安装建议预留至少 8 GiB，模型空间另计。显卡驱动需由用户安装或更新。
+[![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧编辑角色和台词](design/story-workspace.png)](design/story-workspace.png)
 
-默认安装到 `%LOCALAPPDATA%\Matr Studio\runtime`。内含独立的 Python 和 CUDA 版 PyTorch。客户端用 Rust 下载、核对固定的 SHA-256、解压至独立目录，再启动一次本地引擎验证 CUDA。成功后切换引擎并清理压缩包。失败时保留原引擎配置，可重新安装或改用已有环境。
+<p align="center">
+  <strong>《海风来信》</strong>　3 个镜头 · 13 秒 · 1280 × 720<br>
+  <a href="examples/sea-letter.webm">观看静音样片</a>　·　<a href="examples/sea-letter.matr-story.json">查看分镜工程</a>　·　<a href="examples/sea-letter.srt">查看 SRT 字幕</a>
+</p>
 
-### 在线模型
+## 快速开始
 
-1. 从左侧 **在线模型** 或 **模型库 → 在线模型** 进入。选择 **魔搭 ModelScope** 或 **Hugging Face**。输入关键词查看前 20 个结果，也可直接粘贴 `作者/仓库` 或模型主页的 HTTPS 地址。
-2. 打开仓库，选取一个 `.safetensors` 文件，核对分类、文件大小和剩余空间。默认根目录为 `%LOCALAPPDATA%\Matr Studio\models`，点击 **更改目录** 可以选择其他磁盘。客户端按分类写入 `checkpoints`、`loras`、`vae`、`text_encoders` 或 `controlnet` 子目录。
-3. 点击 **下载并安装**。关闭面板后下载继续。每次处理一个文件，暂停或重启后可在 **在线模型 → 定位文件** 找回上次任务。重新选择相同来源、文件版本、分类和目录即可继续下载。若服务端未接受分段请求，会从头下载。
-4. 在本地库选择底模。点击画布模型节点的 **配套下载 · 编码器与 VAE**，或打开 **推理设置 → 模型组件**。核对自动识别的系列和底模类型，选择魔搭或 Hugging Face 后点击 **一键安装所选**。配套文件会逐项下载、校验、入库并绑定。可在下方改选本地文件。
-5. 整合图像底模默认使用内置组件，勾选后可换用外部组件。分体图像模型和视频模型会预选缺少的必需组件。已绑定的本地文件可直接使用，来源哈希一致的已下载组件可以复用。文件名无法识别时需手选系列。选择底模不会自动下载大文件。分片文件不能单独推理，ControlNet 目前只支持索引。
-
-公开仓库可匿名访问。受限仓库需先在相应平台取得权限，然后在 **访问令牌** 中填写该平台的令牌。两个来源各自使用独立的临时令牌，退出面板后清除。中断后的受限下载可能需要重新填写。请自行核对所选模型的许可和使用条件。
-
-客户端按仓库返回的版本下载，校验文件大小、safetensors 结构及平台提供的 SHA-256，再将 `.part` 文件移入模型库。文件名附带来源与版本相关的短标识，同名文件不会覆盖。已安装文件可重新校验。`models-directory.json` 保存目录偏好，`model-transfer.json` 用于恢复最近一次任务，模型索引保留来源、仓库、路径和版本，不保存令牌。
-
-### 本地推理范围
-
-| 工作流 | 所需权重与行为 |
+| 想先做什么 | 从这里开始 |
 | --- | --- |
-| SD 1.x、SDXL 生图 | 整合底模或分体 UNet。分体模型需要 VAE、CLIP-L，SDXL 还需要 CLIP-G。外部配套清单按 SD 1.5 和 SDXL 提供。支持多组 LoRA、正负向提示词和批次，输出 PNG。 |
-| MiniMax H3 文生视频 | 扩散模型、匹配的 Qwen3-VL 文本编码器、H3 视频 VAE。固定正向引导和 24 fps，按 32 像素及 `17k + 5` 帧向上对齐。当前不支持 LoRA 或负向引导。输出静音 MP4。 |
-| Wan 2.1 文生视频 | 文生视频扩散模型、UMT5、Wan VAE。支持正负向条件、多组 LoRA，按 16 像素及 `4k + 1` 帧向上对齐。输出静音 MP4。 |
+| 试剪一段漫剧 | 用当前源码启动，按 <kbd>Ctrl</kbd> + <kbd>3</kbd>，在 **工程 → 载入示例 · 海风来信** 打开示例。按空格播放，无需下载模型。 |
+| 在本机生成第一张图 | 打开 **推理设置 → 本地推理**，安装独立环境或验证已有 ComfyUI。到 **模型库** 选择 SD 1.5 整合底模，回到 **生图** 修改提示词，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。 |
+| 生成一段视频 | 切换到 **生视频**，选择 MiniMax H3 或 Wan 2.1。点击模型节点的 **配套下载**，配齐编码器和 VAE，从短时长、小尺寸开始。 |
+| 使用已有云端服务 | 在 **云端算力** 填写 Matr Verse 创作者 API 地址和工作区密钥，核对模板及计费信息后提交。[接入说明](design/matr-verse.md) |
 
-**推理设置 → 模型组件** 可覆盖自动匹配的组件。推理只加载 `.safetensors`。其他可索引格式包括 `.gguf`、`.ckpt`、`.pt`、`.pth` 和 `.bin`。只有接入采样器和预览的支持节点参与计算，每个模式使用一个输出预览。标注“仅预览”的素材、解码、文本工具和后处理节点可用于编排草稿。
+桌面客户端需要 **Windows x64 和 WebView2 Runtime**。本地生成还需要支持 CUDA 的 NVIDIA 显卡和驱动。独立推理环境首次安装建议预留至少 8 GiB，模型空间另计。[安装与环境配置 →](design/guide.md#配置本地推理)
 
-Rust 以回环地址和临时端口启动独立的 ComfyUI Python 进程，禁用自定义节点和 API 节点。选择 GPU、CUDA 库搜索路径和低显存模式只影响该进程，不更改系统环境变量。驱动支持的 CUDA 版本、Toolkit 和 PyTorch 自带的运行库可能不同。无需单独安装 nvcc 才能使用已配好的 PyTorch。
+## 漫剧工作台
 
-默认完成后释放进程及其显存。关闭 **完成后自动释放显存** 可复用环境与加载路径一致的进程。可手动 **释放显存**，运行中点击 **停止** 也会释放。生视频自动开启低显存模式，大模型仍需足够的系统内存。显示的显存为整张显卡的总占用。
+### 从三行剧本开始
 
-### 工作流和数据
+选择 **工程 → 新建漫剧**，点击 **剧本拆镜**，把下面三行粘进去。每行一个镜头，依次填写画面、说话人、台词和秒数。只写画面也可以，默认每镜 4 秒。
 
-拖动标题移动节点，连接同色端口，滚轮缩放，空格加拖动平移。`F` 适应画布，`/` 搜索，`Ctrl+S` 保存，`Ctrl+O` 打开导出的 `.matr.json`。跨机器导入工作流后需重新关联本机权重。
-
-- `%LOCALAPPDATA%\Matr Studio\studio.json` 明文保存工作流、提示词、模型元数据、设置、最近 50 条记录和云端草稿。`model-paths.json` 保留本机绝对路径，未复制原始模型。
-- `outputs` 保存本地产物和已下载的云端作品。`engine\<进程号>\worker.log` 记录引擎诊断信息。安装升级及卸载均保留数据目录。
-- 导出的工作流引用模型标识，不包含权重。分享前检查提示词和便签。
-
-## Matr Verse 云端算力
-
-打开 **云端算力**，填写已部署的创作者 API 根地址和工作区 API 密钥，或配对设置 `MATR_VERSE_BASE_URL` 和 `MATR_VERSE_API_KEY`。地址不含 `/v1`，Git 仓库地址仅供获取源码。密钥只用于当前会话。提交前请核对模板参数和计费提示。
-
-支持 `poster.ad` 和 `promo.video` 的提交、重试、轮询、分步审核、取消和下载。云端按模板参数执行，不上传本机权重、LoRA 或节点图。关闭面板后远端任务继续，重新打开可恢复跟踪。详见 [Matr Verse 对接说明](design/matr-verse.md)。
-
-## 在线升级
-
-打开 **设置 → 在线升级 → 检查更新**。从 0.4.0 起默认通过 HTTPS 从 [GitHub 公开更新分支](https://github.com/XiaoZhengRS/Matr-Studio/tree/updates) 获取 `latest.json` 和安装包。无需 Git 或仓库权限，也不会在访问失败后自动请求私仓凭据。
-
-旧版默认使用私仓，仍有权限的用户可直接检查更新。没有私仓权限时可从本文顶部下载新版覆盖安装，之后使用公开更新。管理员可设置 `MATR_UPDATE_FEED=private` 选用原私仓通道（需 Git for Windows 和私仓读取权限），或指定完整的 `https://…/latest.json` 地址。
-
-客户端使用内置 Ed25519 公钥验证清单，比较版本、平台与文件名。用户确认后再下载，核对长度与 SHA-256，随后退出并启动安装程序覆盖升级。此签名用于应用内验证。当前安装程序没有 Windows Authenticode 证书签名。
-
-## 构建与发布
-
-准备 Windows x64、Rust MSVC 稳定工具链、Visual Studio C++ 构建工具和 Windows SDK。安装程序需要 NSIS 3。Cargo 直接嵌入 `ui/` 资源，其中已包含浏览器使用的 React、React Flow、Lucide 和 Manrope，许可见 [ui/licenses](ui/licenses/)。
-
-```powershell
-# 只在更改 src/web/ 后用独立原生 esbuild 刷新界面，并提交 ui/app.js 和 ui/app.css
-.\scripts\compile-view.ps1 -Compiler 'C:\Tools\esbuild.exe'
-cargo fmt --check
-cargo clippy --release --locked --all-targets --no-deps -- -D warnings
-.\scripts\package.ps1
-.\scripts\installer.ps1
+```text
+远景，潮水把一封旧信推上沙滩 | 阿澄 | 海风送来了十年前的信。 | 4
+近景，穿红色防风衣的阿澄回头 | 小时候的阿澄 | 长大以后，你还会回来看海吗？ | 5
+背影，一只白纸船飞向远处的灯塔 | 阿澄 | 我把“会呀”折成了一只纸船。 | 4
 ```
 
-构建产物位于 `dist\`。发布前递增 `Cargo.toml` 版本号并重新构建。仅发布账户可使用匹配 `ui/update-public.key` 的 DPAPI 保护私钥。私钥保存在该账户的 `%LOCALAPPDATA%\Matr Studio Signing\`，请妥善保管签名账户与密钥，不要提交私钥或重新初始化已有产品。
+1. **定画风。** 在「全剧设定」写下角色特征和统一画风，选横屏、竖屏或方形。每个镜头会沿用这两段提示词。
+2. **配画面。** 从作品库选一张图片或一段视频，也可导入 PNG、JPEG、WebP、WebM 和 MP4。导入会在作品库中保留副本。
+3. **重做一镜。** 点击「送到生图」或「送到生视频」。画布会更新正向提示词、尺寸和视频时长，保留原有模型与采样设置。核对后手动运行，完成时可将首件作品送回当前分镜。
+4. **对节奏。** 拖动左侧分镜调整顺序，用方向键切换镜头，空格播放或暂停。每镜可设 1 至 120 秒，一部工程最多 120 镜。
+
+试试在《海风来信》里按 `Ctrl+F`，输入 `阿澄 还会`，按回车就能跳到第二镜。按 `Ctrl+K` 可直接复制分镜、换素材或导出。[漫剧操作与工程迁移 →](design/guide.md#漫剧工作台)
+
+| 导出 | 用途 |
+| --- | --- |
+| **静音 WebM** | 将图片和视频按时间线合成，字幕直接写入画面。横屏 1280 × 720、竖屏 720 × 1280、方形 960 × 960。按实际时长录制，请保持窗口可见，单文件上限 2 GiB。 |
+| **SRT 字幕** | 按镜头起止时间生成 UTF-8 字幕。无台词的镜头保留时长，方便后期配音。 |
+| **漫剧工程** | 保存为 `.matr-story.json`，包含角色、画风、分镜和素材引用。迁移到另一台电脑时，请一并带上自有素材。 |
+
+## 图像与视频
+
+| 生图画布 | 生视频画布 |
+| :---: | :---: |
+| [![生图画布与尺寸预设](design/image-workspace.png)](design/image-workspace.png) | [![生视频画布与实际输出帧数](design/video-workspace.png)](design/video-workspace.png) |
+| SD 1.x · SDXL · PNG | MiniMax H3 · Wan 2.1 · 静音 MP4 |
+
+- **画布编辑**　拖入节点，连接同色端口。框选后复制会保留内部连线，生图和生视频各自保留撤销记录。标为「仅预览」的节点可以编排草稿。
+- **提示词助手**　保存常用选区或全文，在另一段提示词里按光标位置插入。正向、负向片段分开管理。
+- **模型库**　从本地索引、魔搭 ModelScope 或 Hugging Face 选择权重，按系列、格式、收藏与大小筛选排序。仅加载 `.safetensors` 进行推理。
+- **作品库**　用提示词、模型名或文件名找回成品。按 <kbd>1</kbd> 查看原图细节，从仍有关联记录的作品恢复生成参数。
+
+<details>
+<summary><strong>查看模型库和本地推理限制</strong></summary>
+
+![模型库实机画面，含收藏、系列和格式筛选](design/models.png)
+
+| 系列 | 配套与限制 |
+| --- | --- |
+| SD 1.x / SDXL | 支持整合底模与分体 UNet、批次和多组 LoRA。分体模型需要 VAE 和 CLIP-L，SDXL 还需要 CLIP-G。 |
+| MiniMax H3 | Qwen3-VL 文本编码器与 H3 视频 VAE，固定 24 fps，仅正向提示词，不支持 LoRA。 |
+| Wan 2.1 | UMT5 与 Wan VAE，支持正负向提示词和多组 LoRA。 |
+
+视频节点显示按模型要求对齐后的尺寸、帧数和时长。实际推理能力取决于模型、驱动与可用内存。详见[推理支持范围](design/guide.md#本地推理支持范围)和[验证清单](design/verification.md)。
+
+</details>
+
+## 常用快捷键
+
+| 操作 | 快捷键 | 操作 | 快捷键 |
+| --- | --- | --- | --- |
+| 生图 / 生视频 / 漫剧 | `Ctrl+1 / 2 / 3` | 当前工作台的快捷操作 | `Ctrl+K` |
+| 搜索节点库 / 定位节点或分镜 | `/` / `Ctrl+F` | 适应画布 / 聚焦选中 | `F` / `Shift+F` |
+| 复制 / 粘贴节点 | `Ctrl+C / V` | 创建节点或分镜副本 | `Ctrl+D` |
+| 保存 / 打开工程 | `Ctrl+S / O` | 撤销 / 重做 | `Ctrl+Z / Y` |
+| 运行画布 / 应用提示词编辑 | `Ctrl+Enter` | 切换分镜 / 播放 | `← →` / `空格` |
+
+输入框保留文本编辑快捷键。运行中再次按 `Ctrl+Enter` 不会停止本地任务。[查看完整操作指南 →](design/guide.md#画布与快捷键)
+
+## 从源码运行
+
+准备 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK 和 WebView2 Runtime。在仓库根目录执行以下命令。
 
 ```powershell
-.\scripts\sign-update.ps1 -Notes '本版更新说明'
+cargo run --release --locked --bin matr-studio
 ```
 
-将 `dist\latest.json` 和对应的 `Matr-Studio-<版本>-x64-setup.exe` 一起提交到独立的 `updates` 分支，推送后执行 [发布包回读测试](design/verification.md)。主分支只提交代码、构建资源与文档。
+Cargo 直接嵌入仓库中的 `ui/` 资源。构建客户端无需 Node.js 或 npm。修改 `src/web/` 后需要用独立的 esbuild 刷新界面资源。[前端测试、打包与签名 →](design/development.md)
 
-私仓已设置 GitLab 服务端推送镜像，目标为 [XiaoZhengRS/Matr-Studio](https://github.com/XiaoZhengRS/Matr-Studio)。只镜像受保护分支，当前为 `main` 和 `updates`，保留分叉引用。发布者只需推送到私仓。新增受保护分支或标签前请检查公开范围，避免提交任何私钥、令牌、内部配置与模型。同步可能有短暂延迟，使用 `.\scripts\verify-sync.ps1 -WaitSeconds 360` 对比两端的分支提交。
-
-本版已在 RTX 4080 上通过 SD 1.5 生成、两组可控合成 LoRA 叠加、MiniMax H3 生成与显存释放验证。SDXL 和 Wan 2.1 尚未使用实际权重验证。云端测试使用本机模拟服务，正式部署仍需真实地址和工作区授权。
+> [!NOTE]
+> 默认数据目录为 `%LOCALAPPDATA%\Matr Studio`。工作流、漫剧草稿与提示词以明文存储，分享工程前请检查内容。[数据与迁移](design/guide.md#保存迁移与隐私) · [第三方许可](ui/licenses/) · [插画生成说明](design/readme-prompt.md)
