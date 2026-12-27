@@ -4,15 +4,18 @@ import {
   Image, Images, Layers, Play, Pause, Plus, RotateCcw, Redo2, Save, Search, Trash2, TextQuote,
   Undo2, Upload, X
 } from './vendor'
-import { Numeric, useStudio, type Product } from './ui'
+import { Modal, Numeric, useStudio, type Product } from './ui'
 import { native, read, write, report } from './native'
 import { uid, type Mode } from './workflows'
 import {
   blankShot, blankStory, readStory, sampleStory, shotPrompt, storyLimits, storySrt,
-  type Story, type Shot
+  type Story, type Shot, type AudioFile
 } from './story'
 import { ChooseFootage, footage, RenderDialog, ScriptDialog, type Footage } from './StoryDialogs'
-import { renderStory } from './renderStory'
+import { renderStory, renderMp4 } from './renderStory'
+import { SoundPanel, SoundIcon } from './SoundPanel'
+import { audible, transitionAt, voiced } from './mix'
+import { previewClip } from './sound'
 import { CommandPalette, type Command } from './Commands'
 import './story.css'
 
@@ -27,8 +30,8 @@ const number=(i:number)=>String(i+1).padStart(2,'0')
 const label=(s:Shot,i:number)=>s.title||s.scene.trim()||'分镜 '+number(i)
 const ratios=['16:9','9:16','1:1'] as const
 
-function StoryFrame({shot,source,playing,offset,choose}:{
-  shot:Shot;source?:Footage;playing:boolean;offset:number;choose:()=>void
+function StoryFrame({shot,source,playing,offset,choose,previous}:{
+  shot:Shot;source?:Footage;playing:boolean;offset:number;choose:()=>void;previous?:{source:Footage;seconds:number;blurEdges?:boolean}
 }){
   const video=useRef<HTMLVideoElement>(null)
   const [failed,fail]=useState(false)
@@ -45,12 +48,29 @@ function StoryFrame({shot,source,playing,offset,choose}:{
     return ()=>el.removeEventListener('loadedmetadata',sync)
   },[playing,playing?0:offset,source?.url])
   const speaker=shot.speaker.trim()
+  const fx=transitionAt(shot,offset)
+  const blend=source&&!failed&&previous&&fx.active&&(playing||offset>0)
   return <>
+    {blend&&<div className="shot-layer" style={{opacity:fx.prevOpacity}}>
+      {previous!.source.mode==='image'?<>
+        {previous!.blurEdges&&<img className="edge-fill" src={previous!.source.url} alt=""/>}
+        <img src={previous!.source.url} alt=""/>
+      </>:
+        <video muted src={previous!.source.url} preload="auto" onLoadedMetadata={e=>{
+          const v=e.currentTarget
+          if(Number.isFinite(v.duration)&&v.duration>0)v.currentTime=Math.max(0,previous!.seconds-1/24)%v.duration
+        }}/>}
+    </div>}
+    <div className="shot-layer" style={blend?{opacity:fx.opacity,transform:'translateX('+fx.x*100+'%)',clipPath:'inset(0 '+fx.clip*100+'% 0 0)'}:undefined}>
     {!source||failed?<button className="missing-frame" onClick={choose}>
       <Images size={30}/><strong>{shot.file?'找不到此素材，点击更换':'为此镜头选择素材'}</strong>
       <span>{shot.scene||'从作品库选择，也可以导入本地图片或视频'}</span>
-    </button>:source.mode==='image'?<img src={source.url} alt={source.name} onError={()=>fail(true)}/>:
+    </button>:source.mode==='image'?<>
+      {shot.blurEdges&&<img className="edge-fill" src={source.url} alt=""/>}
+      <img src={source.url} alt={source.name} onError={()=>fail(true)}/>
+    </>:
       <video ref={video} loop muted playsInline preload="auto" src={source.url} onError={()=>fail(true)}/>}
+    </div>
     {shot.dialogue.trim()&&<div className="shot-caption">{speaker&&speaker+'：'}{shot.dialogue.trim()}</div>}
   </>
 }
@@ -70,11 +90,17 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
   const [index,select]=useState(0)
   const [offset,seek]=useState(0)
   const [playing,play]=useState(false)
-  const [general,settings]=useState(false)
-  const [dialog,open]=useState<'assets'|'script'|'render'>()
+  const [panel,setPanel]=useState<'edit'|'sound'|'general'>('edit')
+  const general=panel==='general'
+  const settings=(value:boolean)=>setPanel(value?'general':'edit')
+  const [muted,mute]=useState(false)
+  const [ready,running]=useState(false)
+  const [dialog,open]=useState<'assets'|'script'|'render'|'audio'>()
+  const [mp4,withAudio]=useState(false)
   const [busy,wait]=useState(false)
   const [percent,progress]=useState(0)
   const render=useRef<AbortController>()
+  const audioPicker=useRef(0)
   const history=useRef({undo:[] as Entry[],redo:[] as Entry[],key:'',time:0})
   const dirty=useRef(false)
   const board=useRef<HTMLDivElement>(null)
@@ -84,12 +110,13 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
   const library=useRef<{products:Product[];sources:Map<string,Footage>}>()
   if(library.current?.products!==products)library.current={products,sources:footage(products)}
   const {sources}=library.current,source=shot.file?sources.get(shot.file):undefined
+  const prior=shots[index-1],previous=prior?.file?sources.get(prior.file):undefined
   const total=shots.reduce((sum,s)=>sum+s.seconds,0)
   const start=shots.slice(0,index).reduce((sum,s)=>sum+s.seconds,0)
   const filled=shots.filter(s=>s.file&&sources.has(s.file)).length
   const current=start+offset
   const room=storyLimits.shots-shots.length
-  const empty=shots.length===1&&!shot.scene&&!shot.title&&!shot.speaker&&!shot.dialogue&&!shot.file
+  const empty=shots.length===1&&!shot.scene&&!shot.title&&!shot.speaker&&!shot.dialogue&&!shot.file&&!shot.recording
   const {undo,redo}=history.current
   const latest=useRef(story)
   latest.current=story
@@ -172,6 +199,19 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
       if(product){await refresh();choose(product.file)}
     }catch(e){report(e as Error)}finally{wait(false)}
   }
+  async function loadAudio(music:boolean){
+    if(busy)return
+    const ticket=++audioPicker.current
+    play(false);wait(true);open('audio')
+    try{
+      const item=await native<AudioFile|null>('importAudio')
+      if(!item||ticket!==audioPicker.current)return
+      if(music)change({...story,music:item,musicLevel:story.musicLevel||30})
+      else edit({recording:item,muted:false,volume:shot.volume||100})
+      toast(music?'已添加全剧背景音乐':'已为当前镜头添加配音')
+    }catch(e){if(ticket===audioPicker.current)report(e as Error)}
+    finally{if(ticket===audioPicker.current){wait(false);open(undefined)}}
+  }
   async function openStory(){
     try{
       const raw=await native('openStory')
@@ -186,13 +226,14 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
       if(ok)toast(subtitles?'已导出 SRT 字幕':'已导出漫剧工程，素材保留在本机作品库')
     }catch(e){report(e as Error)}
   }
-  async function movie(){
+  async function movie(sound=false){
     if(render.current)return
     const controller=new AbortController()
     render.current=controller
-    progress(0);open('render')
+    progress(0);withAudio(sound);open('render')
     try{
-      if(await renderStory(story,products,controller.signal,progress))toast('已导出带字幕的静音 WebM')
+      const renderMovie=sound?renderMp4:renderStory
+      if(await renderMovie(story,products,controller.signal,progress))toast(sound?'已导出有声 MP4 · H.264 + AAC':'已导出带字幕的静音 WebM')
     }catch(e){report(e as Error)}finally{render.current=undefined;open(undefined)}
   }
   function chooseTime(value:number){
@@ -209,6 +250,8 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
   function shortcuts(){
     const actions:Command[]=[
       {label:'从当前镜头播放',icon:Play,key:'空格',run:togglePlay},
+      {label:'声音与转场',icon:Layers,keywords:'角色配音 音色 试听 背景音乐 BGM 混音 叠化',run:()=>setPanel('sound')},
+      {label:'导出有声 MP4',icon:FileVideo,keywords:'配乐 配音 视频',key:'Ctrl Shift E',run:()=>movie(true)},
       {label:'选择分镜素材',icon:Images,keywords:'作品库 图片 视频',run:()=>open('assets')},
       {label:'导入本地素材',icon:Upload,run:importFile},
       {label:general?'镜头编辑':'全剧设定',icon:Layers,keywords:'角色 画风',run:()=>settings(!general)}
@@ -223,7 +266,7 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
     actions.push(
       {label:'保存漫剧草稿',icon:Save,key:'Ctrl S',run:()=>save(true)},
       {label:'打开漫剧工程',icon:FolderOpen,key:'Ctrl O',run:openStory},
-      {label:'导出静音 WebM',icon:FileVideo,keywords:'视频',run:movie},
+      {label:'导出静音 WebM',icon:FileVideo,keywords:'视频',run:()=>movie()},
       {label:'导出 SRT 字幕',icon:TextQuote,keywords:'台词',run:()=>exportFile(true)},
       {label:'导出漫剧工程',icon:FileJson,keywords:'json',run:()=>exportFile()})
     const targets=shots.map((s,i)=>({
@@ -243,22 +286,42 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
     track.current?.children[index]?.scrollIntoView({block:'nearest',inline:'nearest'})
   },[active,index])
   useEffect(()=>{
-    if(!playing)return
-    const origin=performance.now()-offset*1000
-    const timer=setInterval(()=>{
-      const time=(performance.now()-origin)/1000
-      if(time<shot.seconds)seek(time)
-      else if(index+1<shots.length){select(index+1);seek(0)}
-      else {seek(shot.seconds);play(false)}
-    },60)
-    return ()=>clearInterval(timer)
-  },[playing,index,story])
+    running(false)
+    if(!playing||blocked||dialog||!active)return
+    const control=new AbortController()
+    let frame=0
+    async function begin(){
+      if(!muted&&audible(story)){
+        try{await previewClip(story,index,offset,control.signal)}
+        catch(e){
+          if(control.signal.aborted)return
+          report(e as Error);play(false);setPanel('sound');return
+        }
+      }
+      if(control.signal.aborted)return
+      running(true)
+      const origin=performance.now()-offset*1000
+      let last=-1
+      function tick(){
+        const time=(performance.now()-origin)/1000
+        if(time<shot.seconds){
+          if(time-last>=1/30){seek(time);last=time}
+          frame=requestAnimationFrame(tick)
+        }else if(index+1<shots.length){running(false);select(index+1);seek(0)}
+        else {seek(shot.seconds);play(false)}
+      }
+      frame=requestAnimationFrame(tick)
+    }
+    void begin()
+    return ()=>{control.abort();cancelAnimationFrame(frame)}
+  },[playing,index,story,muted,active,blocked,dialog])
   useEffect(()=>{
     if(!active||blocked||dialog||busy)return
     function keys(e:KeyboardEvent){
       if(e.defaultPrevented||e.altKey||e.isComposing||e.keyCode===229)return
       const ctrl=e.ctrlKey||e.metaKey,key=e.key.toLowerCase()
       if(ctrl&&key==='s'){e.preventDefault();if(!e.repeat)void save(true);return}
+      if(ctrl&&e.shiftKey&&key==='e'){e.preventDefault();if(!e.repeat)void movie(true);return}
       if(e.target instanceof HTMLElement&&e.target.closest('input,textarea,select,[contenteditable=true]'))return
       if(ctrl&&key==='z')revert(e.shiftKey)
       else if(ctrl&&key==='y')revert(true)
@@ -267,6 +330,7 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
       else if(!ctrl&&key==='arrowleft')go(Math.max(0,index-1))
       else if(!ctrl&&key==='arrowright')go(Math.min(shots.length-1,index+1))
       else if(!ctrl&&key===' '&&!e.repeat)togglePlay()
+      else if(!ctrl&&key==='m'&&!e.repeat)mute(!muted)
       else return
       e.preventDefault()
     }
@@ -298,7 +362,8 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
       <button className="btn primary" onClick={e=>{
         play(false)
         menu(e,[
-          {label:'导出静音 WebM',icon:FileVideo,run:movie},
+          {label:'导出有声 MP4',icon:FileVideo,run:()=>movie(true)},
+          {label:'导出静音 WebM',icon:FileVideo,run:()=>movie()},
           {label:'导出 SRT 字幕',icon:TextQuote,run:()=>exportFile(true)},
           {label:'导出漫剧工程',icon:FileJson,run:()=>exportFile()}
         ])
@@ -337,7 +402,8 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
       </header>
       <div className="story-stage">
         <div className="story-frame" style={{'--aspect':story.ratio.split(':').map(Number).reduce((a,b)=>a/b)} as any}>
-          <StoryFrame key={shot.id+shot.file} shot={shot} source={source} playing={playing} offset={offset} choose={()=>open('assets')}/>
+          <StoryFrame key={shot.id+shot.file} shot={shot} source={source} playing={playing&&ready} offset={offset} choose={()=>open('assets')}
+            previous={previous?{source:previous,seconds:prior.seconds,blurEdges:prior.blurEdges}:undefined}/>
         </div>
       </div>
       <div className="story-transport">
@@ -352,22 +418,33 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
         <span>{clock(total)}</span>
       </div>
       <div className="story-sequence">
-        <header><Layers size={15}/>时间线 <small>共 {total} 秒</small><small className="push">静音预览</small></header>
+        <header><Layers size={15}/>时间线 <small>{playing&&!ready?'准备声音…':'共 '+total+' 秒'}</small>
+          <button className="mix-count push" onClick={()=>setPanel('sound')}><SoundIcon size={14}/>配音 {shots.filter(voiced).length} 镜</button>
+          <button className="mix-toggle" aria-pressed={muted} title="仅切换预览声音，不影响 MP4 导出 (M)" onClick={()=>mute(!muted)}>
+            <SoundIcon kind={muted?'muted':'speaker'} size={15}/>{muted?'已静音':'有声预览'}</button>
+        </header>
         <div className="story-track" ref={track}>{shots.map((s,i)=>
           <button key={s.id} aria-pressed={i===index} title={label(s,i)+' · '+s.seconds+' 秒'} onClick={()=>go(i)}
-            style={{flexGrow:s.seconds}}><b>{number(i)}</b><span>{label(s,i)}</span><i style={{width:i===index?offset/s.seconds*100+'%':i<index?'100%':'0'}}/></button>
+            style={{flexGrow:s.seconds}}><b>{number(i)}</b><span>{label(s,i)}</span>
+            {voiced(s)&&<SoundIcon size={13}/>}<i style={{width:i===index?offset/s.seconds*100+'%':i<index?'100%':'0'}}/></button>
         )}</div>
+        {story.music&&<button className="music-track" onClick={()=>setPanel('sound')} title="编辑背景音乐">
+          <i style={{width:current/total*100+'%'}}/><SoundIcon kind="music" size={13}/><span>{story.music.name}</span>
+          <b className="push">{story.musicLevel??30}%</b></button>}
       </div>
     </section>
     <aside className="shot-editor">
-      <header><button aria-pressed={!general} onClick={()=>settings(false)}>镜头编辑</button>
+      <header><button aria-pressed={panel==='edit'} onClick={()=>settings(false)}>镜头编辑</button>
+        <button aria-pressed={panel==='sound'} onClick={()=>setPanel('sound')}>声音与转场</button>
         <button aria-pressed={general} onClick={()=>settings(true)}>全剧设定</button></header>
+      {panel==='sound'?<SoundPanel key={shot.id} story={story} index={index} edit={edit} silent={!!(dialog||blocked||playing)}
+        patch={(options,key)=>change({...story,...options},index,key)} load={loadAudio} pause={()=>play(false)}/>:
       <div className="shot-fields" key={(general?'general':shot.id)} onFocus={()=>play(false)}>
         {general?<><label>角色设定<textarea maxLength={storyLimits.cast} rows={5} value={story.cast} placeholder="角色、外貌、服饰等共用信息"
           onChange={e=>change({...story,cast:e.target.value},index,'cast')}/></label>
           <label>统一画风<textarea maxLength={storyLimits.style} rows={4} value={story.style} placeholder="画风、色调、灯光…"
             onChange={e=>change({...story,style:e.target.value},index,'style')}/></label>
-          <p className="hint">发送到画布时，这两段文字会加在各镜头的画面描述前。角色名与台词仅用于字幕。</p>
+          <p className="hint">发送到画布时，这两段文字会加在各镜头的画面描述前。角色名与台词用于配音和字幕。</p>
           <label>当前镜头提示词预览<textarea readOnly rows={6} value={shotPrompt(story,shot)}/></label>
         </>:<>
           <div className="shot-pair"><label>镜头名<input value={shot.title} placeholder={'分镜 '+number(index)} maxLength={storyLimits.title} onChange={e=>edit({title:e.target.value},'title')}/></label>
@@ -379,21 +456,26 @@ export function StoryDesk({active,blocked,refresh,send,palette,searchShots,close
             {shot.file&&<button title="移除镜头素材" className="icon" onClick={()=>edit({file:undefined})}><X size={14}/></button>}</div>
             <div className="shot-buttons"><button className="btn" disabled={busy} onClick={()=>open('assets')}><Images size={15}/>选择作品</button>
               <button className="btn" disabled={busy} onClick={importFile}><Upload size={15}/>{busy?'导入中…':'本地导入'}</button></div>
+            {source?.mode==='image'&&<label className="fill-option"><input type="checkbox" checked={!!shot.blurEdges}
+              onChange={e=>edit({blurEdges:e.target.checked})}/>用虚化背景填满图片留边</label>}
           </div>
         </>}
-      </div>
-      <footer><div className="shot-buttons">{(['image','video'] as const).map(mode=>{
+      </div>}
+      {panel!=='sound'&&<footer><div className="shot-buttons">{(['image','video'] as const).map(mode=>{
         const Icon=mode==='image'?Image:Film
         return <button className="btn" key={mode} disabled={!shot.scene.trim()} onClick={()=>{
           play(false);send(story,shot,mode,choose)
         }}><Icon size={15}/>{mode==='image'?'送到生图':'送到生视频'}</button>
-      })}</div><p>将提示词和画幅写入对应画布，确认后手动运行。</p></footer>
+      })}</div><p>将提示词和画幅写入对应画布，确认后手动运行。</p></footer>}
     </aside>
     {palette&&shortcuts()}
     {dialog==='script'&&<ScriptDialog append={items=>{
       if(empty){change({...story,shots:items},0);settings(false)}else insert(items)
     }} room={empty?storyLimits.shots:room} close={()=>open(undefined)}/>}
     {dialog==='assets'&&<ChooseFootage current={shot.file} busy={busy} apply={choose} importFile={importFile} close={()=>open(undefined)}/>}
-    {dialog==='render'&&<RenderDialog progress={percent} cancel={()=>render.current?.abort()}/>}
+    {dialog==='audio'&&<Modal title="导入配音或音乐" close={()=>{++audioPicker.current;wait(false);open(undefined)}} width={420}>
+      <div className="modal-body">请在 Windows 文件选择器中选择音频或取消。</div>
+    </Modal>}
+    {dialog==='render'&&<RenderDialog mp4={mp4} progress={percent} cancel={()=>render.current?.abort()}/>}
   </div>
 }

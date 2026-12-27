@@ -2,6 +2,9 @@ import { native } from './native'
 import type { Shot, Story } from './story'
 import { footage, type Footage } from './StoryDialogs'
 import type { Product } from './ui'
+import { audible, fps, frameLength, mixShot, transitionAt } from './mix'
+import { getScore, lineTracks } from './sound'
+import { createMp4 } from './mp4'
 
 type Frame = HTMLImageElement | HTMLVideoElement
 const sizes={'16:9':[1280,720],'9:16':[720,1280],'1:1':[960,960]}
@@ -48,7 +51,7 @@ function prepare({mode,url}:Footage,index:number,control:AbortController){
   }}
 }
 
-function painter(ctx:CanvasRenderingContext2D,el:Frame,shot:Shot){
+function painter(ctx:CanvasRenderingContext2D,el:Frame,shot:Shot,previous:HTMLCanvasElement|undefined){
   const {width:w,height:h}=ctx.canvas
   const [sw,sh]=el instanceof HTMLVideoElement?[el.videoWidth,el.videoHeight]:[el.naturalWidth,el.naturalHeight]
   const scale=Math.min(w/sw,h/sh),dw=sw*scale,dh=sh*scale
@@ -73,10 +76,43 @@ function painter(ctx:CanvasRenderingContext2D,el:Frame,shot:Shot){
   }
   const boxW=Math.max(0,...lines.map(line=>ctx.measureText(line).width))+font
   const lineH=font*1.45,boxH=lineH*lines.length+font*.45,top=h*.93-boxH
-  return ()=>{
-    ctx.fillStyle='#101522'
-    ctx.fillRect(0,0,w,h)
-    ctx.drawImage(el,(w-dw)/2,(h-dh)/2,dw,dh)
+  let backdrop:HTMLCanvasElement|undefined
+  if(shot.blurEdges&&el instanceof HTMLImageElement){
+    backdrop=document.createElement('canvas')
+    backdrop.width=w;backdrop.height=h
+    const bg=backdrop.getContext('2d')!
+    const zoom=Math.max(w/sw,h/sh)*1.16
+    bg.filter='blur('+Math.round(w*.022)+'px) brightness(0.65)'
+    bg.drawImage(el,(w-sw*zoom)/2,(h-sh*zoom)/2,sw*zoom,sh*zoom)
+  }
+  function draw(target=ctx){
+    target.fillStyle='#101522'
+    target.fillRect(0,0,w,h)
+    if(backdrop)target.drawImage(backdrop,0,0)
+    target.drawImage(el,(w-dw)/2,(h-dh)/2,dw,dh)
+  }
+  // Store only the outgoing picture. Its dialogue must never ghost behind
+  // the next subtitle, and transitions must not shorten the SRT timeline.
+  function lastFrame(){
+    const copy=document.createElement('canvas')
+    copy.width=w;copy.height=h
+    draw(copy.getContext('2d')!)
+    return copy
+  }
+  function paint(time=0){
+    const fx=transitionAt(shot,time)
+    if(previous&&fx.active){
+      ctx.save()
+      ctx.fillStyle='#101522'
+      ctx.fillRect(0,0,w,h)
+      ctx.globalAlpha=fx.prevOpacity
+      ctx.drawImage(previous,0,0)
+      ctx.globalAlpha=fx.opacity
+      ctx.translate(fx.x*w,0)
+      if(fx.clip){ctx.beginPath();ctx.rect(0,0,(1-fx.clip)*w,h);ctx.clip()}
+      draw()
+      ctx.restore()
+    }else draw()
     if(!text)return
     ctx.fillStyle='rgba(8,12,22,.68)'
     ctx.beginPath()
@@ -87,10 +123,10 @@ function painter(ctx:CanvasRenderingContext2D,el:Frame,shot:Shot){
     ctx.textBaseline='middle'
     lines.forEach((line,i)=>ctx.fillText(line,w/2,top+font*.225+lineH*(i+.5)))
   }
+  return {paint,lastFrame}
 }
 
-async function encode(blob:Blob){
-  const bytes=new Uint8Array(await blob.arrayBuffer())
+function encode(bytes:Uint8Array){
   let binary=''
   for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384))
   return btoa(binary)
@@ -136,7 +172,7 @@ function record(stream:MediaStream,type:string,session:string,control:AbortContr
       for(let pos=0;pos<blob.size;pos+=chunkSize){
         if(control.signal.aborted)return
         const part=blob.slice(pos,pos+chunkSize)
-        await native('render',{op:'write',session,offset,data:await encode(part)})
+        await native('render',{op:'write',session,offset,data:encode(new Uint8Array(await part.arrayBuffer()))})
         offset+=part.size
       }
       queued-=data.size
@@ -175,12 +211,13 @@ export async function renderStory(story:Story,products:Product[],signal:AbortSig
     if(signal.aborted)return false
     const total=story.shots.reduce((sum,s)=>sum+s.seconds*1000,0)
     let start=0,until=0,progress=-1
+    let previous:HTMLCanvasElement|undefined
     current=prepare(clips[0],0,control)
     for(const [i,shot] of story.shots.entries()){
       await current!.ready
       control.signal.throwIfAborted()
       const el=current!.el
-      const paint=painter(ctx,el,shot)
+      const {paint,lastFrame}=painter(ctx,el,shot,previous)
       await current!.play()
       control.signal.throwIfAborted()
       if(!stream){
@@ -195,12 +232,13 @@ export async function renderStory(story:Story,products:Product[],signal:AbortSig
       let now=performance.now()
       do{
         control.signal.throwIfAborted()
-        paint()
+        paint((now-start-until)/1000+shot.seconds)
         const pct=Math.min(99,Math.floor((now-start)/total*100))
         if(pct!==progress){onProgress(pct);progress=pct}
         await new Promise(resolve=>setTimeout(resolve,1000/24))
         now=performance.now()
       }while(now-start<until)
+      if(next)previous=lastFrame()
       current!.dispose()
       current=next
       next=undefined
@@ -223,6 +261,106 @@ export async function renderStory(story:Story,products:Product[],signal:AbortSig
     next?.dispose()
     await stop?.()
     stream?.getTracks().forEach(track=>track.stop())
+    if(!saved)await native('render',{op:'cancel',session})
+  }
+}
+
+// Seeking the source explicitly keeps picture and sound on the same clock,
+// even on machines where encoding a frame takes longer than 1/24 second.
+function seekFrame(video:HTMLVideoElement,time:number,signal:AbortSignal){
+  if(!Number.isFinite(video.duration)||video.duration<=0)throw Error('素材缺少有效时长，请换用可定位的视频')
+  const at=time%video.duration
+  if(Math.abs(video.currentTime-at)<.00001&&video.readyState>=2)return
+  return new Promise<void>((resolve,reject)=>{
+    let painted=false,seeked=false,fallback=0
+    function done(error?:unknown){
+      clearTimeout(timer);clearTimeout(fallback)
+      video.cancelVideoFrameCallback?.(callback)
+      video.removeEventListener('seeked',ready)
+      signal.removeEventListener('abort',abort)
+      if(error)reject(error)
+      else resolve()
+    }
+    function ready(){
+      seeked=true
+      // An unchanged source frame (e.g. 12 fps input) may have no new callback.
+      if(painted)done()
+      else fallback=window.setTimeout(()=>done(),40)
+    }
+    const abort=()=>done(signal.reason)
+    const timer=setTimeout(()=>done(Error('视频定位超时，请检查素材文件')),10000)
+    const callback=video.requestVideoFrameCallback?.(()=>{painted=true;if(seeked)done()})
+    signal.addEventListener('abort',abort,{once:true})
+    video.addEventListener('seeked',ready,{once:true})
+    video.currentTime=at
+  })
+}
+
+export async function renderMp4(story:Story,products:Product[],signal:AbortSignal,onProgress:(n:number)=>void){
+  if(signal.aborted)return false
+  const clips=sources(story,products)
+  if(!audible(story))throw Error('请先在「声音与转场」添加配音或背景音乐，也可导出静音 WebM')
+  const canvas=document.createElement('canvas')
+  ;[canvas.width,canvas.height]=sizes[story.ratio]
+  const ctx=canvas.getContext('2d',{alpha:false})
+  if(!ctx)throw Error('无法初始化画面')
+  const session=await native<string|null>('render',{op:'begin',format:'mp4',name:story.name})
+  if(!session)return false
+  const control=new AbortController()
+  const abort=()=>control.abort(signal.reason)
+  signal.addEventListener('abort',abort,{once:true})
+  let bytes=0,saved=false
+  async function write(block:Uint8Array){
+    for(let pos=0;pos<block.length;pos+=chunkSize){
+      control.signal.throwIfAborted()
+      const part=block.subarray(pos,pos+chunkSize)
+      await native('render',{op:'write',session,offset:bytes,data:encode(part)})
+      bytes+=part.length
+    }
+  }
+  let encoder:Awaited<ReturnType<typeof createMp4>>|undefined
+  try{
+    if(signal.aborted)return false
+    const total=story.shots.reduce((n,s)=>n+s.seconds,0)
+    encoder=await createMp4(canvas.width,canvas.height,total,write,control.signal)
+    const music=await getScore(story)
+    const l=new Float32Array(frameLength),r=new Float32Array(frameLength)
+    let previous:HTMLCanvasElement|undefined,frames=0,progress=-1,hasSignal=false
+    for(const [i,shot] of story.shots.entries()){
+      control.signal.throwIfAborted()
+      const clip=prepare(clips[i],i,control)
+      try{
+        const [,tracks]=await Promise.all([clip.ready,lineTracks(story,i,music)])
+        control.signal.throwIfAborted()
+        const {paint,lastFrame}=painter(ctx,clip.el,shot,previous)
+        const fill=mixShot(story,i,tracks)
+        for(let j=0;j<shot.seconds*fps;j++){
+          control.signal.throwIfAborted()
+          if(clip.el instanceof HTMLVideoElement)await seekFrame(clip.el,j/fps,control.signal)
+          paint(j/fps)
+          fill(j*frameLength,l,r)
+          if(!hasSignal)hasSignal=l.some(x=>Math.abs(x)>.0001)||r.some(x=>Math.abs(x)>.0001)
+          await encoder.frame(canvas,l,r)
+          const pct=Math.min(99,Math.floor(++frames/(total*fps)*100))
+          if(pct!==progress){onProgress(pct);progress=pct}
+        }
+        previous=i+1<clips.length&&story.shots[i+1].transition?lastFrame():undefined
+      }finally{clip.dispose()}
+    }
+    if(!hasSignal)throw Error('混音结果为静音，请检查配音与音乐音量')
+    await encoder.finish()
+    control.signal.throwIfAborted()
+    await native('render',{op:'finish',session,bytes})
+    saved=true
+    onProgress(100)
+    return true
+  }catch(e){
+    if(signal.aborted)return false
+    throw control.signal.reason??e
+  }finally{
+    signal.removeEventListener('abort',abort)
+    encoder?.close()
+    control.abort()
     if(!saved)await native('render',{op:'cancel',session})
   }
 }

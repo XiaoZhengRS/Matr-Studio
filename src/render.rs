@@ -1,4 +1,4 @@
-//! A recording can only write to the WebM path selected in the native dialog.
+//! A recording can only write to the WebM or MP4 path selected in the native dialog.
 //! Keep the previous file intact until the encoder has flushed its last chunk.
 use crate::storage;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -15,11 +15,74 @@ use std::{
 const MAX_CHUNK: usize = 256 * 1024;
 const MAX_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 
+// The local muxer emits ftyp(isom), one or more mdat boxes, then moov.
+// Parse the top-level boundaries as we write. A box header may span IPC chunks,
+// and arbitrary encoded media can itself contain the byte sequence "moov".
+#[derive(Default, PartialEq)]
+enum Mp4Stage {
+    #[default]
+    Start,
+    FileType,
+    Media,
+    Movie,
+}
+
+#[derive(Default)]
+struct Mp4 {
+    stage: Mp4Stage,
+    header: [u8; 12],
+    filled: usize,
+    remaining: usize,
+}
+
+impl Mp4 {
+    fn append(&mut self, mut bytes: &[u8]) -> Result<(), String> {
+        while !bytes.is_empty() {
+            if self.remaining > 0 {
+                let n = self.remaining.min(bytes.len());
+                self.remaining -= n;
+                bytes = &bytes[n..];
+                continue;
+            }
+            let required = if self.stage == Mp4Stage::Start { 12 } else { 8 };
+            let n = (required - self.filled).min(bytes.len());
+            self.header[self.filled..self.filled + n].copy_from_slice(&bytes[..n]);
+            self.filled += n;
+            bytes = &bytes[n..];
+            if self.filled != required {
+                break;
+            }
+            let size = u32::from_be_bytes(self.header[..4].try_into().unwrap()) as usize;
+            if size <= required || size as u64 > MAX_BYTES {
+                return Err("MP4 数据块长度无效。".into());
+            }
+            self.stage = match (&self.stage, &self.header[4..8]) {
+                (Mp4Stage::Start, b"ftyp")
+                    if &self.header[8..] == b"isom" && size.is_multiple_of(4) =>
+                {
+                    Mp4Stage::FileType
+                }
+                (Mp4Stage::FileType | Mp4Stage::Media, b"mdat") => Mp4Stage::Media,
+                (Mp4Stage::Media, b"moov") => Mp4Stage::Movie,
+                _ => return Err("MP4 文件头或媒体数据顺序无效。".into()),
+            };
+            self.filled = 0;
+            self.remaining = size - required;
+        }
+        Ok(())
+    }
+
+    fn complete(&self) -> bool {
+        self.stage == Mp4Stage::Movie && self.filled == 0 && self.remaining == 0
+    }
+}
+
 struct Recording {
     id: String,
     destination: PathBuf,
     temporary: PathBuf,
     file: Option<File>,
+    mp4: Option<Mp4>,
     bytes: u64,
     saved: bool,
 }
@@ -34,17 +97,17 @@ impl Drop for Recording {
 }
 
 impl Recording {
-    fn create(destination: PathBuf) -> Result<Self, String> {
+    fn create(destination: PathBuf, extension: &str) -> Result<Self, String> {
         if !destination.is_absolute()
             || !destination
                 .extension()
-                .is_some_and(|s| s.eq_ignore_ascii_case("webm"))
+                .is_some_and(|s| s.eq_ignore_ascii_case(extension))
             || destination
                 .file_name()
                 .is_none_or(|s| s.to_string_lossy().contains(':'))
             || destination.symlink_metadata().is_ok_and(|m| !m.is_file())
         {
-            return Err("请选择有效的 .webm 文件名。".into());
+            return Err(format!("请选择有效的 .{extension} 文件名。"));
         }
         let mut nonce = [0; 16];
         SystemRandom::new()
@@ -67,6 +130,7 @@ impl Recording {
             destination,
             temporary,
             file: Some(file),
+            mp4: (extension == "mp4").then(Mp4::default),
             bytes: 0,
             saved: false,
         })
@@ -84,7 +148,9 @@ impl Recording {
         if chunk.len() > MAX_CHUNK || self.bytes + chunk.len() as u64 > MAX_BYTES {
             return Err("视频片段过大或导出文件超过 2 GiB，请分段导出。".into());
         }
-        if self.bytes == 0
+        if let Some(mp4) = &mut self.mp4 {
+            mp4.append(&chunk)?;
+        } else if self.bytes == 0
             && (!chunk.starts_with(&[0x1a, 0x45, 0xdf, 0xa3])
                 || !chunk[..chunk.len().min(128)]
                     .windows(4)
@@ -102,7 +168,10 @@ impl Recording {
     }
 
     fn finish(&mut self, payload: &Value) -> Result<(), String> {
-        if self.bytes < 128 || payload["bytes"].as_u64() != Some(self.bytes) {
+        if self.bytes < 128
+            || payload["bytes"].as_u64() != Some(self.bytes)
+            || self.mp4.as_ref().is_some_and(|mp4| !mp4.complete())
+        {
             return Err("视频编码不完整，请重新导出。".into());
         }
         let file = self.file.take().unwrap();
@@ -125,7 +194,7 @@ static STATE: Mutex<State> = Mutex::new(State::Idle);
 fn dispatch(
     state: &Mutex<State>,
     payload: &Value,
-    select: impl FnOnce() -> Option<PathBuf>,
+    select: impl FnOnce(&'static str) -> Option<PathBuf>,
 ) -> Result<Value, String> {
     let lock = || state.lock().unwrap_or_else(|e| e.into_inner());
     let mut current = lock();
@@ -134,10 +203,16 @@ fn dispatch(
         if !matches!(*current, State::Idle) {
             return Err("已有视频正在导出。".into());
         }
+        let extension = match payload.get("format") {
+            None => "webm",
+            Some(Value::String(s)) if s == "webm" => "webm",
+            Some(Value::String(s)) if s == "mp4" => "mp4",
+            _ => return Err("请选择 WebM 或 MP4 视频格式。".into()),
+        };
         *current = State::Choosing;
         // A window close must not block on a pending file dialog.
         drop(current);
-        let destination = select();
+        let destination = select(extension);
         current = lock();
         if !matches!(*current, State::Choosing) {
             return Ok(Value::Null);
@@ -146,7 +221,7 @@ fn dispatch(
         let Some(path) = destination else {
             return Ok(Value::Null);
         };
-        let recording = Recording::create(path)?;
+        let recording = Recording::create(path, extension)?;
         let id = recording.id.clone();
         *current = State::Writing(recording);
         return Ok(Value::String(id));
@@ -174,12 +249,21 @@ fn dispatch(
 }
 
 pub(crate) fn handle(payload: &Value) -> Result<Value, String> {
-    dispatch(&STATE, payload, || {
+    dispatch(&STATE, payload, |extension| {
         let name = payload["name"].as_str().unwrap_or_default();
+        let (title, label) = if extension == "mp4" {
+            ("导出有声 MP4", "MP4 视频")
+        } else {
+            ("导出漫剧视频", "WebM 视频")
+        };
         FileDialog::new()
-            .set_title("导出漫剧视频")
-            .add_filter("WebM 视频", &["webm"])
-            .set_file_name(storage::suggested_filename(name, ".webm", "未命名漫剧"))
+            .set_title(title)
+            .add_filter(label, &[extension])
+            .set_file_name(storage::suggested_filename(
+                name,
+                &format!(".{extension}"),
+                "未命名漫剧",
+            ))
             .save_file()
     })
 }
@@ -206,18 +290,116 @@ mod tests {
         dir
     }
 
+    fn mp4_box(kind: &[u8; 4], data: &[u8]) -> Vec<u8> {
+        let len = ((data.len() + 8) as u32).to_be_bytes();
+        [len.as_slice(), kind, data].concat()
+    }
+
+    #[test]
+    fn mp4_boxes_cross_chunk_boundaries_and_preserve_the_output_bytes() {
+        let header = mp4_box(b"ftyp", b"isom\0\0\0\0isomiso2avc1mp41");
+        let video = [
+            header.clone(),
+            mp4_box(b"mdat", &vec![1; 200 * 1024]),
+            mp4_box(b"mdat", b"second media packet"),
+            mp4_box(b"moov", &mp4_box(b"mvhd", &[0; 100])),
+        ]
+        .concat();
+        let mut parser = Mp4::default();
+        for byte in &video {
+            parser.append(std::slice::from_ref(byte)).unwrap();
+        }
+        assert!(parser.complete());
+        let dir = folder();
+        let path = dir.join("故事.MP4");
+        let state = Mutex::new(State::Idle);
+        let begin = json!({"op":"begin","format":"mp4"});
+        let send = |payload: &Value| {
+            dispatch(&state, payload, |ext| {
+                assert_eq!(ext, "mp4");
+                Some(path.clone())
+            })
+        };
+        for first in [header.len(), 192 * 1024] {
+            fs::write(&path, b"previous").unwrap();
+            let session = send(&begin).unwrap();
+            for (offset, data) in [(0, &video[..first]), (first, &video[first..])] {
+                send(&json!({"op":"write","session":session,"offset":offset,"data":STANDARD.encode(data)})).unwrap();
+            }
+            assert_eq!(fs::read(&path).unwrap(), b"previous");
+            send(&json!({"op":"finish","session":session,"bytes":video.len()})).unwrap();
+            assert_eq!(fs::read(&path).unwrap(), video);
+        }
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
+    #[test]
+    fn mp4_rejects_incomplete_or_spoofed_boxes_before_replacing_anything() {
+        let dir = folder();
+        let path = dir.join("movie.mp4");
+        fs::write(&path, b"previous").unwrap();
+        let state = Mutex::new(State::Idle);
+        let send = |payload: Value| dispatch(&state, &payload, |_| Some(path.clone()));
+        let begin = json!({"op":"begin","format":"mp4"});
+        for format in [
+            json!("avi"),
+            json!(null),
+            json!(1),
+            json!("../../movie.mp4"),
+        ] {
+            assert!(
+                dispatch(&state, &json!({"op":"begin","format":format}), |_| panic!(
+                    "invalid format opened dialog"
+                ))
+                .is_err()
+            );
+        }
+        assert!(send(json!({"op":"begin","format":"webm"})).is_err());
+        assert!(dispatch(&state, &begin, |_| Some(dir.join("movie.webm"))).is_err());
+        let header = mp4_box(b"ftyp", b"isom\0\0\0\0isom");
+        let movie = mp4_box(b"moov", &mp4_box(b"mvhd", &[0; 128]));
+        let media = mp4_box(b"mdat", &movie);
+        for bytes in [
+            header.clone(),
+            [header.as_slice(), &media].concat(),
+            [header.as_slice(), &movie].concat(),
+            [header.as_slice(), &media, &movie[..movie.len() - 1]].concat(),
+            [header.as_slice(), &media, &movie, b"trailer"].concat(),
+            [header.as_slice(), &media, &movie, &movie].concat(),
+            [header.as_slice(), &media, b"\0\0\0\x08moov"].concat(),
+            [header.as_slice(), b"\0\0\0\0mdat", &movie].concat(),
+            [header.as_slice(), b"\xff\xff\xff\xffmdat", &movie].concat(),
+            VIDEO[..256].to_vec(),
+        ] {
+            let session = send(begin.clone()).unwrap();
+            let write = send(
+                json!({"op":"write","session":session,"offset":0,"data":STANDARD.encode(&bytes)}),
+            );
+            if write.is_ok() {
+                assert!(
+                    send(json!({"op":"finish","session":session,"bytes":bytes.len()})).is_err()
+                );
+            }
+            assert_eq!(fs::read(&path).unwrap(), b"previous");
+            assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        }
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(dir).unwrap();
+    }
+
     #[test]
     fn saves_only_to_dialog_target_after_all_chunks_arrive() {
         let dir = folder();
         let path = dir.join("海风.webm");
         fs::write(&path, b"old").unwrap();
         let state = Mutex::new(State::Idle);
-        let select = || Some(path.clone());
+        let select = |_| Some(path.clone());
         let begin = json!({"op":"begin","path":dir.join("ignored.webm")});
-        assert_eq!(dispatch(&state, &begin, || None).unwrap(), Value::Null);
-        assert!(dispatch(&state, &begin, || Some(dir.join("other.txt"))).is_err());
+        assert_eq!(dispatch(&state, &begin, |_| None).unwrap(), Value::Null);
+        assert!(dispatch(&state, &begin, |_| Some(dir.join("other.txt"))).is_err());
         let id = dispatch(&state, &begin, select).unwrap();
-        assert!(dispatch(&state, &begin, || panic!("second dialog")).is_err());
+        assert!(dispatch(&state, &begin, |_| panic!("second dialog")).is_err());
         assert!(dispatch(&state, &json!({"op":"cancel","session":"other"}), select).is_err());
         let mut offset = 0;
         for chunk in VIDEO.chunks(MAX_CHUNK) {
@@ -244,7 +426,7 @@ mod tests {
         let path = dir.join("movie.webm");
         fs::write(&path, b"old").unwrap();
         let state = Mutex::new(State::Idle);
-        let send = |payload: Value| dispatch(&state, &payload, || Some(path.clone()));
+        let send = |payload: Value| dispatch(&state, &payload, |_| Some(path.clone()));
         let first = STANDARD.encode(&VIDEO[..128]);
         for mut payload in [
             json!({"op":"write","offset":0,"data":"!"}),
@@ -266,7 +448,7 @@ mod tests {
             assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
             assert_eq!(fs::read(&path).unwrap(), b"old");
         }
-        let mut recording = Recording::create(path.clone()).unwrap();
+        let mut recording = Recording::create(path.clone(), "webm").unwrap();
         recording.bytes = MAX_BYTES;
         assert!(
             recording
@@ -282,7 +464,7 @@ mod tests {
     fn closing_while_choosing_does_not_create_a_file() {
         let dir = folder();
         let state = Mutex::new(State::Idle);
-        let result = dispatch(&state, &json!({"op":"begin"}), || {
+        let result = dispatch(&state, &json!({"op":"begin"}), |_| {
             *state.try_lock().unwrap() = State::Closed;
             Some(dir.join("late.webm"))
         });

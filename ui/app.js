@@ -547,8 +547,8 @@
       openMenu({ x: r.left, y: r.bottom + 4, width: Math.max(r.width, 164), items: options.map((s) => ({ label: s, checked: s === value, run: () => set(s) })) });
     } }, /* @__PURE__ */ MatrUI.createElement("span", null, value), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 15 }));
   }
-  function Numeric({ value, set, min = 0, max = 99999, step = 1, label: label2, digits = 0 }) {
-    const [text2, draft] = useState();
+  function Numeric({ value, set, min = 0, max = 99999, step: step2 = 1, label: label2, digits = 0 }) {
+    const [text3, draft] = useState();
     const commit = (n) => {
       draft(void 0);
       const next = +Math.max(min, Math.min(max, n)).toFixed(digits);
@@ -561,8 +561,8 @@
         "aria-label": label2,
         min,
         max,
-        step,
-        value: text2 ?? value.toFixed(digits),
+        step: step2,
+        value: text3 ?? value.toFixed(digits),
         onChange: (e) => draft(e.target.value),
         onBlur: (e) => commit(e.target.value === "" ? value : Number(e.target.value)),
         onKeyDown: (e) => {
@@ -577,7 +577,7 @@
       }
     );
   }
-  function Range({ value, set, min = 0, max = 1, step = 0.05, label: label2, digits = 2 }) {
+  function Range({ value, set, min = 0, max = 1, step: step2 = 0.05, label: label2, digits = 2 }) {
     return /* @__PURE__ */ MatrUI.createElement("div", { className: "range" }, /* @__PURE__ */ MatrUI.createElement("span", null, label2), /* @__PURE__ */ MatrUI.createElement(
       "input",
       {
@@ -585,12 +585,12 @@
         type: "range",
         min,
         max,
-        step,
+        step: step2,
         value,
         onChange: (e) => set(Number(e.target.value)),
         style: { "--pct": (value - min) / (max - min) * 100 + "%" }
       }
-    ), /* @__PURE__ */ MatrUI.createElement(Numeric, { ...{ value, set, min, max, step, digits, label: label2 } }));
+    ), /* @__PURE__ */ MatrUI.createElement(Numeric, { ...{ value, set, min, max, step: step2, digits, label: label2 } }));
   }
 
   // src/web/catalog.ts
@@ -641,9 +641,9 @@
     while (y) [x, y] = [y, x % y];
     return Math.max(w, h) / x > 32 ? "自定义" : w / x + ":" + h / x;
   }
-  function sizeChoices(data, step, apply) {
+  function sizeChoices(data, step2, apply) {
     const video = data.kind === "videoSize";
-    const round = (n) => Math.ceil(n / step) * step;
+    const round = (n) => Math.ceil(n / step2) * step2;
     const width = round(data.w), height = round(data.h);
     const presets = video ? videos : images;
     const items = presets.map(([label2, w, h]) => {
@@ -744,19 +744,19 @@
   }
   function VideoOutput({ data, h3 }) {
     const [align, stride, offset] = h3 ? [32, 17, 5] : [16, 4, 1];
-    const fps = h3 ? 24 : data.fps;
-    const frames = offset + Math.ceil(Math.max(0, data.seconds * fps - offset) / stride) * stride;
+    const fps3 = h3 ? 24 : data.fps;
+    const frames = offset + Math.ceil(Math.max(0, data.seconds * fps3 - offset) / stride) * stride;
     const round = (n) => Math.ceil(n / align) * align;
-    return /* @__PURE__ */ MatrUI.createElement("div", { className: "video-output" + (frames > 3600 ? " invalid" : ""), title: `宽高向上对齐至 ${align} 的倍数，帧数向上对齐至 ${stride}n + ${offset}` }, frames > 3600 ? "超过 3600 帧，请缩短时长" : `${round(data.w)} × ${round(data.h)} · ${frames} 帧 · ${(frames / fps).toFixed(2)} 秒`);
+    return /* @__PURE__ */ MatrUI.createElement("div", { className: "video-output" + (frames > 3600 ? " invalid" : ""), title: `宽高向上对齐至 ${align} 的倍数，帧数向上对齐至 ${stride}n + ${offset}` }, frames > 3600 ? "超过 3600 帧，请缩短时长" : `${round(data.w)} × ${round(data.h)} · ${frames} 帧 · ${(frames / fps3).toFixed(2)} 秒`);
   }
   function Size({ id: id2, data }) {
     const { update, h3, openMenu } = useStudio();
     const video = data.kind === "videoSize";
-    const step = video ? h3 ? 32 : 16 : 8;
+    const step2 = video ? h3 ? 32 : 16 : 8;
     const w = data.w, h = data.h;
     const ratio = aspect(w, h);
     const warning = video ? "" : w % 8 || h % 8 ? "宽高需为 8 的倍数" : w * h * data.batch > 16777216 ? "批次总像素超限" : "";
-    return /* @__PURE__ */ MatrUI.createElement("div", { className: "size-body" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "dimensions nodrag" }, /* @__PURE__ */ MatrUI.createElement("label", null, "宽度", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement(Numeric, { value: w, min: 64, max: 4096, step, label: "宽度", set: (w2) => update(id2, { w: w2 }) }))), /* @__PURE__ */ MatrUI.createElement("button", { title: "交换宽高", className: "icon", disabled: w === h, onClick: () => update(id2, { w: h, h: w }) }, /* @__PURE__ */ MatrUI.createElement(ArrowLeftRight, { size: 16 })), /* @__PURE__ */ MatrUI.createElement("label", null, "高度", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement(Numeric, { value: h, min: 64, max: 4096, step, label: "高度", set: (h2) => update(id2, { h: h2 }) })))), !video ? /* @__PURE__ */ MatrUI.createElement("div", { className: "batch nodrag" }, "批次大小", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement("button", { title: "减少数量", onClick: () => update(id2, { batch: Math.max(1, data.batch - 1) }) }, /* @__PURE__ */ MatrUI.createElement(Minus, { size: 13 })), /* @__PURE__ */ MatrUI.createElement(Numeric, { value: data.batch, min: 1, max: 8, label: "批次大小", set: (batch) => update(id2, { batch }) }), /* @__PURE__ */ MatrUI.createElement("button", { title: "增加数量", onClick: () => update(id2, { batch: Math.min(8, data.batch + 1) }) }, /* @__PURE__ */ MatrUI.createElement(Plus, { size: 13 })))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "dimensions nodrag" }, /* @__PURE__ */ MatrUI.createElement("label", null, "时长 (s)", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement(Numeric, { min: 1, value: data.seconds, max: 120, label: "时长", set: (seconds) => update(id2, { seconds }) }))), /* @__PURE__ */ MatrUI.createElement("span", null), /* @__PURE__ */ MatrUI.createElement("label", null, "帧率 (fps)", h3 ? /* @__PURE__ */ MatrUI.createElement("span", { className: "field", title: "H3 固定使用 24 fps" }, "24 · 固定") : /* @__PURE__ */ MatrUI.createElement(Dropdown, { value: String(data.fps), options: ["12", "16", "24", "25", "30", "48", "60"], label: "帧率", set: (fps) => update(id2, { fps: +fps }) }))), video && /* @__PURE__ */ MatrUI.createElement(VideoOutput, { data, h3 }), /* @__PURE__ */ MatrUI.createElement("div", { className: "size-footer" }, /* @__PURE__ */ MatrUI.createElement(
+    return /* @__PURE__ */ MatrUI.createElement("div", { className: "size-body" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "dimensions nodrag" }, /* @__PURE__ */ MatrUI.createElement("label", null, "宽度", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement(Numeric, { value: w, min: 64, max: 4096, step: step2, label: "宽度", set: (w2) => update(id2, { w: w2 }) }))), /* @__PURE__ */ MatrUI.createElement("button", { title: "交换宽高", className: "icon", disabled: w === h, onClick: () => update(id2, { w: h, h: w }) }, /* @__PURE__ */ MatrUI.createElement(ArrowLeftRight, { size: 16 })), /* @__PURE__ */ MatrUI.createElement("label", null, "高度", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement(Numeric, { value: h, min: 64, max: 4096, step: step2, label: "高度", set: (h2) => update(id2, { h: h2 }) })))), !video ? /* @__PURE__ */ MatrUI.createElement("div", { className: "batch nodrag" }, "批次大小", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement("button", { title: "减少数量", onClick: () => update(id2, { batch: Math.max(1, data.batch - 1) }) }, /* @__PURE__ */ MatrUI.createElement(Minus, { size: 13 })), /* @__PURE__ */ MatrUI.createElement(Numeric, { value: data.batch, min: 1, max: 8, label: "批次大小", set: (batch) => update(id2, { batch }) }), /* @__PURE__ */ MatrUI.createElement("button", { title: "增加数量", onClick: () => update(id2, { batch: Math.min(8, data.batch + 1) }) }, /* @__PURE__ */ MatrUI.createElement(Plus, { size: 13 })))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "dimensions nodrag" }, /* @__PURE__ */ MatrUI.createElement("label", null, "时长 (s)", /* @__PURE__ */ MatrUI.createElement("div", { className: "field" }, /* @__PURE__ */ MatrUI.createElement(Numeric, { min: 1, value: data.seconds, max: 120, label: "时长", set: (seconds) => update(id2, { seconds }) }))), /* @__PURE__ */ MatrUI.createElement("span", null), /* @__PURE__ */ MatrUI.createElement("label", null, "帧率 (fps)", h3 ? /* @__PURE__ */ MatrUI.createElement("span", { className: "field", title: "H3 固定使用 24 fps" }, "24 · 固定") : /* @__PURE__ */ MatrUI.createElement(Dropdown, { value: String(data.fps), options: ["12", "16", "24", "25", "30", "48", "60"], label: "帧率", set: (fps3) => update(id2, { fps: +fps3 }) }))), video && /* @__PURE__ */ MatrUI.createElement(VideoOutput, { data, h3 }), /* @__PURE__ */ MatrUI.createElement("div", { className: "size-footer" }, /* @__PURE__ */ MatrUI.createElement(
       "button",
       {
         className: "size-preset nodrag" + (warning ? " invalid" : ""),
@@ -765,7 +765,7 @@
         title: warning ? warning + "，点击选择尺寸预设" : "选择尺寸预设，像素倍数以当前尺寸为基准",
         onClick: (e) => {
           const r = e.currentTarget.getBoundingClientRect();
-          const items = sizeChoices(data, step, (w2, h2) => update(id2, { w: w2, h: h2 }));
+          const items = sizeChoices(data, step2, (w2, h2) => update(id2, { w: w2, h: h2 }));
           const above = r.top - items.length * 36 - 18;
           openMenu({ x: r.left, y: above > 6 ? above : r.bottom + 4, width: 292, items });
         }
@@ -1313,16 +1313,16 @@
   function words(value, options) {
     const matches = /* @__PURE__ */ new Map();
     for (const match of value.matchAll(/[^,，\n]+/g)) {
-      const text2 = match[0].trim();
-      if (!options.includes(text2) || matches.has(text2)) continue;
+      const text3 = match[0].trim();
+      if (!options.includes(text3) || matches.has(text3)) continue;
       let start = match.index, end = start + match[0].length;
       if (start > 0 && value[start - 1] !== "\n") start--;
       else if (/[,，]/.test(value[end] ?? "")) {
-        start += match[0].indexOf(text2);
+        start += match[0].indexOf(text3);
         end++;
         while (/[ \t]/.test(value[end] ?? "")) end++;
       }
-      matches.set(text2, [start, end]);
+      matches.set(text3, [start, end]);
       if (matches.size === options.length) break;
     }
     return matches;
@@ -1354,9 +1354,9 @@
     useEffect(() => {
       const el = field.current;
       el.setSelectionRange(el.value.length, el.value.length);
-      const track = () => select(selection(el));
-      el.addEventListener("selectionchange", track);
-      return () => el.removeEventListener("selectionchange", track);
+      const track2 = () => select(selection(el));
+      el.addEventListener("selectionchange", track2);
+      return () => el.removeEventListener("selectionchange", track2);
     }, []);
     function applyText() {
       if (value === initial) close();
@@ -1373,21 +1373,21 @@
       window.addEventListener("keydown", keys2);
       return () => window.removeEventListener("keydown", keys2);
     });
-    function replace(start, end, text2) {
+    function replace(start, end, text3) {
       const el = field.current;
       el.focus();
       el.setSelectionRange(start, end);
-      if (!document.execCommand(text2 ? "insertText" : "delete", false, text2)) el.setRangeText(text2, start, end, "end");
+      if (!document.execCommand(text3 ? "insertText" : "delete", false, text3)) el.setRangeText(text3, start, end, "end");
       edit(el.value);
       select("");
     }
-    function insert(text2) {
+    function insert(text3) {
       const { selectionStart: start, selectionEnd: end } = field.current;
-      if (start !== end) return replace(start, end, text2);
+      if (start !== end) return replace(start, end, text3);
       const before = value.slice(0, start), after = value.slice(end);
-      const left = separator(before, text2);
+      const left = separator(before, text3);
       const from = left === ", " ? before.trimEnd().length : start;
-      replace(from, end, left + text2 + separator(text2, after));
+      replace(from, end, left + text3 + separator(text3, after));
     }
     async function save2(next, deleted) {
       if (!group || saving) return;
@@ -1400,14 +1400,14 @@
     }
     function saveText() {
       const el = field.current;
-      const text2 = (selection(el) || el.value).trim();
-      if (text2 && !snippets.includes(text2)) void save2([text2, ...snippets]);
+      const text3 = (selection(el) || el.value).trim();
+      if (text3 && !snippets.includes(text3)) void save2([text3, ...snippets]);
     }
     async function copy() {
       try {
-        const text2 = selection(field.current);
-        await navigator.clipboard.writeText(text2 || value);
-        notify(text2 ? "已复制选中文本" : "已复制全文");
+        const text3 = selection(field.current);
+        await navigator.clipboard.writeText(text3 || value);
+        notify(text3 ? "已复制选中文本" : "已复制全文");
       } catch {
         notify("请选中文本后按 Ctrl+C 复制");
       }
@@ -1425,18 +1425,18 @@
         onChange: (e) => edit(e.target.value),
         onSelect: (e) => select(selection(e.currentTarget))
       }
-    ), /* @__PURE__ */ MatrUI.createElement("div", { className: "prompt-actions" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, value.length, " 字符", selected && " · 已选 " + selected.length), /* @__PURE__ */ MatrUI.createElement("button", { className: "push", disabled: value === initial, onClick: () => replace(0, value.length, initial) }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 14 }), "还原"), /* @__PURE__ */ MatrUI.createElement("button", { disabled: !value, onClick: copy }, /* @__PURE__ */ MatrUI.createElement(Copy, { size: 14 }), selected ? "复制选区" : "复制全文")), tooLong && /* @__PURE__ */ MatrUI.createElement("p", { className: "prompt-warning", role: "status" }, "超出本地推理的 32 KB 限制，请在运行前精简提示词。"), group && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "prompt-words " + group }, suggestions[group].map((text2) => {
-      const range = active?.get(text2);
+    ), /* @__PURE__ */ MatrUI.createElement("div", { className: "prompt-actions" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, value.length, " 字符", selected && " · 已选 " + selected.length), /* @__PURE__ */ MatrUI.createElement("button", { className: "push", disabled: value === initial, onClick: () => replace(0, value.length, initial) }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 14 }), "还原"), /* @__PURE__ */ MatrUI.createElement("button", { disabled: !value, onClick: copy }, /* @__PURE__ */ MatrUI.createElement(Copy, { size: 14 }), selected ? "复制选区" : "复制全文")), tooLong && /* @__PURE__ */ MatrUI.createElement("p", { className: "prompt-warning", role: "status" }, "超出本地推理的 32 KB 限制，请在运行前精简提示词。"), group && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "prompt-words " + group }, suggestions[group].map((text3) => {
+      const range = active?.get(text3);
       return /* @__PURE__ */ MatrUI.createElement(
         "button",
         {
-          key: text2,
+          key: text3,
           "aria-pressed": !!range,
-          title: (range ? "移除" : selected ? "替换选区为" : "在光标处插入") + text2,
-          onClick: () => range ? replace(...range, "") : insert(text2)
+          title: (range ? "移除" : selected ? "替换选区为" : "在光标处插入") + text3,
+          onClick: () => range ? replace(...range, "") : insert(text3)
         },
         range ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 13 }) : /* @__PURE__ */ MatrUI.createElement(Plus, { size: 13 }),
-        text2
+        text3
       );
     })), /* @__PURE__ */ MatrUI.createElement("div", { className: "snippet-heading" }, /* @__PURE__ */ MatrUI.createElement("strong", null, "常用片段"), removed && /* @__PURE__ */ MatrUI.createElement("button", { disabled: saving, title: "恢复片段 " + removed.text, onClick: () => save2([
       ...snippets.slice(0, removed.index),
@@ -1452,19 +1452,21 @@
       },
       saved ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 15 }) : /* @__PURE__ */ MatrUI.createElement(Plus, { size: 15 }),
       saved ? "已保存" : selected ? "保存选区" : "保存全文"
-    )), !snippets.length ? /* @__PURE__ */ MatrUI.createElement("p", { className: "hint" }, "选中常用的", group === "positive" ? "正向" : "负向", "提示词，保存后可在本机复用。") : /* @__PURE__ */ MatrUI.createElement("div", { className: "prompt-snippets" }, snippets.map((text2, index) => /* @__PURE__ */ MatrUI.createElement("div", { key: text2 }, /* @__PURE__ */ MatrUI.createElement("button", { title: text2, onClick: () => insert(text2) }, text2), /* @__PURE__ */ MatrUI.createElement(
+    )), !snippets.length ? /* @__PURE__ */ MatrUI.createElement("p", { className: "hint" }, "选中常用的", group === "positive" ? "正向" : "负向", "提示词，保存后可在本机复用。") : /* @__PURE__ */ MatrUI.createElement("div", { className: "prompt-snippets" }, snippets.map((text3, index) => /* @__PURE__ */ MatrUI.createElement("div", { key: text3 }, /* @__PURE__ */ MatrUI.createElement("button", { title: text3, onClick: () => insert(text3) }, text3), /* @__PURE__ */ MatrUI.createElement(
       "button",
       {
         title: "删除片段",
-        "aria-label": "删除片段 " + text2,
+        "aria-label": "删除片段 " + text3,
         disabled: saving,
-        onClick: () => save2(snippets.filter((s) => s !== text2), { text: text2, index })
+        onClick: () => save2(snippets.filter((s) => s !== text3), { text: text3, index })
       },
       /* @__PURE__ */ MatrUI.createElement(X, { size: 14 })
     )))))), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot prompt-footer" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: close }, "取消"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", "aria-keyshortcuts": "Control+Enter", onClick: applyText }, "应用", /* @__PURE__ */ MatrUI.createElement("kbd", { "aria-hidden": true }, "Ctrl + Enter"))));
   }
 
   // src/web/story.ts
+  var soundtrack = { file: "@tide", name: "海风来信 · 钢琴与弦乐" };
+  var transitions = { cut: "直接切换", dissolve: "叠化", fade: "淡黑", wipe: "擦除", slide: "推入" };
   var storyLimits = {
     name: 60,
     title: 60,
@@ -1486,6 +1488,9 @@
     return {
       name: "海风来信",
       ratio: "16:9",
+      music: soundtrack,
+      musicLevel: 35,
+      roles: [{ speaker: "阿澄", voice: "", rate: 0.92 }, { speaker: "小时候的阿澄", voice: "", rate: 1.08 }],
       cast: "阿澄，24 岁，齐下巴的黑短发，红色防风衣，白色有线耳机",
       style: "手绘动画，盛夏的蓝绿色海岸，明亮的云影，细腻的逆光",
       shots: [
@@ -1504,6 +1509,9 @@
           file: "@coast",
           seconds: 5,
           speaker: "小时候的阿澄",
+          transition: "dissolve",
+          transitionMs: 600,
+          blurEdges: true,
           scene: "半身近景，红衣的阿澄在海边回眸，风吹起黑短发，耳机线轻晃",
           dialogue: "长大以后，你还会回来看海吗？"
         },
@@ -1513,6 +1521,8 @@
           file: "@letter",
           seconds: 4,
           speaker: "阿澄",
+          transition: "wipe",
+          transitionMs: 500,
           scene: "背影中景，阿澄的红色衣角迎风扬起，一只白纸船从她手中飞向远处的灯塔",
           dialogue: "我把“会呀”折成了一只纸船。"
         }
@@ -1520,20 +1530,54 @@
     };
   }
   function shotPrompt(story, shot) {
-    return [story.cast, story.style, shot.scene].map((text2) => text2.trim()).filter(Boolean).join("\n");
+    return [story.cast, story.style, shot.scene].map((text3) => text3.trim()).filter(Boolean).join("\n");
   }
   function record(value) {
     return typeof value === "object" && value !== null && !Array.isArray(value);
   }
-  function text(value, limit, label2) {
+  function text(value, limit2, label2) {
     if (typeof value !== "string" || value.includes("\0")) throw Error(label2 + "应为有效文本");
-    if (value.length > limit) throw Error(label2 + "不能超过 " + limit + " 个字符");
+    if (value.length > limit2) throw Error(label2 + "不能超过 " + limit2 + " 个字符");
     return value;
   }
   function duration(value, label2) {
     if (typeof value !== "number" || !Number.isInteger(value) || value < 1 || value > storyLimits.seconds)
       throw Error(label2 + "时长应为 1 至 " + storyLimits.seconds + " 的整数秒");
     return value;
+  }
+  function bounded(value, min, max, label2) {
+    if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max)
+      throw Error(label2 + "应在 " + min + " 至 " + max + " 之间");
+    return value;
+  }
+  function flag(value, label2) {
+    if (typeof value !== "boolean") throw Error(label2 + "格式错误");
+    return value;
+  }
+  function audioFile(value, label2, theme = false) {
+    if (!record(value) || typeof value.file !== "string") throw Error(label2 + "无效");
+    if (theme && value.file === soundtrack.file) return soundtrack;
+    if (!/^matr_audio_[a-f0-9]{32}\.(wav|mp3|m4a|ogg|flac)$/.test(value.file)) throw Error(label2 + "文件名无效");
+    return { file: value.file, name: text(value.name, 255, label2 + "名称") };
+  }
+  function soundSettings(raw) {
+    const extra = {};
+    if (raw.music !== void 0) extra.music = audioFile(raw.music, "背景音乐", true);
+    if (raw.musicLevel !== void 0) extra.musicLevel = bounded(raw.musicLevel, 0, 100, "音乐音量");
+    if (raw.ducking !== void 0) extra.ducking = flag(raw.ducking, "自动压低");
+    if (raw.loopMusic !== void 0) extra.loopMusic = flag(raw.loopMusic, "循环播放");
+    if (raw.roles !== void 0) {
+      if (!Array.isArray(raw.roles) || raw.roles.length > storyLimits.shots) throw Error("角色音色列表无效");
+      const names2 = /* @__PURE__ */ new Set();
+      extra.roles = raw.roles.map((r) => {
+        if (!record(r)) throw Error("角色音色无效");
+        const speaker = text(r.speaker, storyLimits.speaker, "角色名").trim();
+        if (names2.has(speaker)) throw Error("角色音色重复");
+        names2.add(speaker);
+        return { speaker, voice: text(r.voice, 512, "音色"), rate: bounded(r.rate, 0.6, 1.6, "语速") };
+      });
+    }
+    return extra;
   }
   function content(value, label2) {
     return {
@@ -1558,12 +1602,22 @@
       ratio,
       cast: text(cast, storyLimits.cast, "角色设定"),
       style: text(style, storyLimits.style, "画风"),
+      ...soundSettings(raw.story),
       shots: Array.from(shots, (shot, i) => {
         const label2 = "第 " + (i + 1) + " 镜的";
         if (!record(shot) || typeof shot.id !== "string" || !/^[A-Za-z0-9_-]{1,64}$/.test(shot.id) || ids.has(shot.id))
           throw Error(label2 + "编号无效或重复");
         ids.add(shot.id);
         const result = { id: shot.id, title: text(shot.title, storyLimits.title, label2 + "标题"), ...content(shot, label2) };
+        if (shot.recording !== void 0) result.recording = audioFile(shot.recording, label2 + "配音");
+        if (shot.volume !== void 0) result.volume = bounded(shot.volume, 0, 100, label2 + "音量");
+        if (shot.muted !== void 0) result.muted = flag(shot.muted, label2 + "静音");
+        if (shot.blurEdges !== void 0) result.blurEdges = flag(shot.blurEdges, label2 + "图片填边");
+        if (shot.transition !== void 0) {
+          if (typeof shot.transition !== "string" || !Object.hasOwn(transitions, shot.transition)) throw Error(label2 + "转场无效");
+          result.transition = shot.transition;
+        }
+        if (shot.transitionMs !== void 0) result.transitionMs = bounded(shot.transitionMs, 100, 1e3, label2 + "转场时长");
         if (shot.file !== void 0) {
           if (!mediaFile(shot.file)) throw Error(label2 + "素材名称无效，请使用作品库中的文件名");
           result.file = shot.file;
@@ -1610,12 +1664,12 @@
   }
   function dimensions(ratio, mode, w, h, batch) {
     const [x, y] = ratio.split(":").map(Number);
-    const step = mode === "video" ? 32 : 8;
-    const lower = Math.ceil(64 / (Math.min(x, y) * step));
+    const step2 = mode === "video" ? 32 : 8;
+    const lower = Math.ceil(64 / (Math.min(x, y) * step2));
     const pixelLimit = 16777216 / (mode === "image" ? batch : 1);
-    const upper = Math.floor(Math.min(4096 / Math.max(x, y), Math.sqrt(pixelLimit / (x * y))) / step);
-    const closest = Math.round(Math.sqrt(w * h / (x * y)) / step);
-    const scale = Math.max(lower, Math.min(closest, upper)) * step;
+    const upper = Math.floor(Math.min(4096 / Math.max(x, y), Math.sqrt(pixelLimit / (x * y))) / step2);
+    const closest = Math.round(Math.sqrt(w * h / (x * y)) / step2);
+    const scale = Math.max(lower, Math.min(closest, upper)) * step2;
     return { w: x * scale, h: y * scale };
   }
   function storyboardFlow(story, shot, mode, flow) {
@@ -1629,11 +1683,11 @@
     if (!sampler || !linked(sampler.id, preview.id, mode)) throw Error("请先将采样器连接到预览节点");
     if (!positive || !linked(positive.id, sampler.id, "positive")) throw Error("请先将正向提示词连接到采样器");
     if (!size || !linked(size.id, sampler.id, "latent")) throw Error("请先将" + sizeName + "连接到采样器");
-    const output = dimensions(story.ratio, mode, size.data.w, size.data.h, size.data.batch ?? 1);
+    const output2 = dimensions(story.ratio, mode, size.data.w, size.data.h, size.data.batch ?? 1);
     const timing = video ? { seconds: duration(shot.seconds, "镜头") } : {};
     return { ...flow, nodes: flow.nodes.map((node) => {
       if (node === positive) return { ...node, data: { ...node.data, prompt: shotPrompt(story, shot) } };
-      if (node === size) return { ...node, data: { ...node.data, ...output, ...timing } };
+      if (node === size) return { ...node, data: { ...node.data, ...output2, ...timing } };
       return node;
     }) };
   }
@@ -1650,7 +1704,7 @@
   function ChooseFootage({ close, apply, current, importFile, busy }) {
     const { products, starred } = useStudio();
     const [query, search] = useState("");
-    const [limit, more] = useState(24);
+    const [limit2, more] = useState(24);
     const [filter, select] = useState(products.length ? "全部" : "示例");
     const pool = filter === "示例" ? samples : products.map((item) => ({ ...item, name: item.file }));
     const items = pool.filter((item) => item.name.toLowerCase().includes(query.toLowerCase().trim()) && (filter === "全部" || filter === "示例" || filter === "收藏" && starred[item.file] || filter === "图像" && item.mode === "image" || filter === "视频" && item.mode === "video"));
@@ -1668,17 +1722,17 @@
           more(24);
         }
       }
-    )), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: busy, onClick: importFile }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 15 }), busy ? "导入中…" : "导入本地素材")), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-body" }, !items.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Images, { size: 28 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "暂无匹配素材"), "可导入本地图片或视频，也可先用示例编排。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "footage-grid" }, items.slice(0, limit).map((item) => {
+    )), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: busy, onClick: importFile }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 15 }), busy ? "导入中…" : "导入本地素材")), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-body" }, !items.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Images, { size: 28 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "暂无匹配素材"), "可导入本地图片或视频，也可先用示例编排。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "footage-grid" }, items.slice(0, limit2).map((item) => {
       const Icon = item.mode === "image" ? Image2 : Film;
       return /* @__PURE__ */ MatrUI.createElement("button", { key: item.file, title: item.name, disabled: busy, "aria-pressed": item.file === current, onClick: () => apply(item.file) }, item.mode === "image" ? /* @__PURE__ */ MatrUI.createElement("img", { loading: "lazy", alt: "", src: item.url }) : /* @__PURE__ */ MatrUI.createElement("video", { muted: true, preload: "metadata", src: item.url }), /* @__PURE__ */ MatrUI.createElement("span", null, /* @__PURE__ */ MatrUI.createElement(Icon, { size: 15 }), /* @__PURE__ */ MatrUI.createElement("b", null, item.name), starred[item.file] && /* @__PURE__ */ MatrUI.createElement(Heart, { size: 13, fill: "#ef6076", color: "#ef6076" }), item.file === current && /* @__PURE__ */ MatrUI.createElement(Check, { size: 15 })));
-    })), items.length > limit && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn result-more", onClick: () => more(limit + 24) }, "查看更多 · 还有 ", items.length - limit, " 件")), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, "本地素材将复制到作品库。支持 PNG、JPEG、WebP、WebM 和 MP4。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", onClick: close }, "取消")));
+    })), items.length > limit2 && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn result-more", onClick: () => more(limit2 + 24) }, "查看更多 · 还有 ", items.length - limit2, " 件")), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, "本地素材将复制到作品库。支持 PNG、JPEG、WebP、WebM 和 MP4。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", onClick: close }, "取消")));
   }
   function ScriptDialog({ close, append, room }) {
-    const [text2, edit] = useState("");
+    const [text3, edit] = useState("");
     const [error, warn] = useState("");
     function submit() {
       try {
-        const items = parseScript(text2);
+        const items = parseScript(text3);
         if (items.length > room) throw Error("本剧最多 " + storyLimits.shots + " 镜，还能加入 " + room + " 镜");
         append(items);
         close();
@@ -1692,7 +1746,7 @@
         spellCheck: false,
         className: "big-prompt",
         autoFocus: true,
-        value: text2,
+        value: text3,
         "aria-label": "剧本",
         placeholder: "远景，潮水缓缓退去 | 旁白 | 那年夏天，海寄来一封信。 | 4\n特写，女孩捡起沙滩上的纸船",
         onChange: (e) => {
@@ -1703,10 +1757,442 @@
           if (e.ctrlKey && e.key === "Enter" && !e.nativeEvent.isComposing && !e.repeat) submit();
         }
       }
-    ), error && /* @__PURE__ */ MatrUI.createElement("p", { role: "alert" }, error)), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, room === storyLimits.shots ? "从第一镜开始" : "插入当前镜头之后", " · 未填时长默认 4 秒"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", onClick: close }, "取消"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: !text2.trim(), onClick: submit }, "插入分镜")));
+    ), error && /* @__PURE__ */ MatrUI.createElement("p", { role: "alert" }, error)), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, room === storyLimits.shots ? "从第一镜开始" : "插入当前镜头之后", " · 未填时长默认 4 秒"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", onClick: close }, "取消"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: !text3.trim(), onClick: submit }, "插入分镜")));
   }
-  function RenderDialog({ progress, cancel }) {
-    return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "导出静音 WebM", icon: FileVideo, width: 450, close: cancel }, /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-body export-story" }, /* @__PURE__ */ MatrUI.createElement("p", null, "正在按分镜时长实时合成并嵌入字幕。请保持窗口可见，关闭此对话框将取消导出。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "flex" }, /* @__PURE__ */ MatrUI.createElement("progress", { value: progress, max: 100 }), /* @__PURE__ */ MatrUI.createElement("strong", null, progress, "%"))), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cancel }, "取消导出")));
+  function RenderDialog({ mp4, progress, cancel }) {
+    return /* @__PURE__ */ MatrUI.createElement(Modal, { title: mp4 ? "导出有声 MP4" : "导出静音 WebM", icon: FileVideo, width: 450, close: cancel }, /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-body export-story" }, /* @__PURE__ */ MatrUI.createElement("p", null, mp4 ? "正在逐帧合成画面、转场与字幕，并混合配音和背景音乐。输出 H.264 视频与 AAC 双声道音频。" : "正在按分镜时长实时合成并嵌入字幕。请保持窗口可见。", "关闭此对话框将取消导出。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "flex" }, /* @__PURE__ */ MatrUI.createElement("progress", { value: progress, max: 100 }), /* @__PURE__ */ MatrUI.createElement("strong", null, progress, "%"))), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cancel }, "取消导出")));
+  }
+
+  // src/web/mix.ts
+  var sampleRate = 48e3;
+  var fps = 24;
+  var frameLength = sampleRate / fps;
+  var roleFor = (story, shot) => {
+    const speaker = shot.speaker.trim();
+    return story.roles?.find((r) => r.speaker === speaker) ?? { speaker, voice: "", rate: 1 };
+  };
+  function updateRole(story, role) {
+    const speakers2 = new Set(story.shots.map((s) => s.speaker.trim()));
+    return [...(story.roles ?? []).filter((r) => r.speaker !== role.speaker && speakers2.has(r.speaker)), role];
+  }
+  var voiced = (s) => !s.muted && s.volume !== 0 && !!(s.recording || s.dialogue.trim());
+  var scored = (s) => !!s.music && s.musicLevel !== 0;
+  var audible = (story) => scored(story) || story.shots.some(voiced);
+  function transitionAt(shot, time2) {
+    const mode = shot.transition ?? "cut";
+    const f = Math.max(0, Math.min(1, time2 * 1e3 / (shot.transitionMs ?? 500)));
+    const t = f * f * (3 - 2 * f);
+    return {
+      opacity: mode === "dissolve" ? t : mode === "fade" ? Math.max(0, t * 2 - 1) : 1,
+      prevOpacity: mode === "fade" ? Math.max(0, 1 - t * 2) : 1,
+      x: mode === "slide" ? 1 - t : 0,
+      clip: mode === "wipe" ? 1 - t : 0,
+      active: mode !== "cut" && f < 1
+    };
+  }
+  var clamp = (v) => Math.max(0, Math.min(1, v));
+  function limit(v) {
+    return Math.abs(v) < 0.85 ? v : Math.sign(v) * (0.85 + 0.15 * Math.tanh((Math.abs(v) - 0.85) / 0.15));
+  }
+  function mixShot(story, index, { voice, music }) {
+    const shot = story.shots[index];
+    const start = story.shots.slice(0, index).reduce((n, s) => n + s.seconds, 0) * sampleRate;
+    const length = shot.seconds * sampleRate, total = story.shots.reduce((n, s) => n + s.seconds, 0) * sampleRate;
+    const vl = voiced(shot) && voice ? voice[0].length : 0;
+    const ml = scored(story) && music ? music[0].length : 0;
+    const scoreEnd = story.loopMusic === false ? Math.min(ml, total) : total;
+    const voiceGain = (shot.volume ?? 100) / 100, musicGain = (story.musicLevel ?? 30) / 100;
+    const delay = Math.min(0.12 * sampleRate, Math.max(0, Math.floor((length - vl) / 2)));
+    const end = Math.min(delay + vl, length);
+    return function fill(offset, l, r) {
+      for (let j = 0; j < l.length; j++) {
+        const i = offset + j, absolute = start + i, vi = i - delay;
+        let left = 0, right = 0;
+        if (voice && vi >= 0 && i < end) {
+          const gain = voiceGain * clamp(Math.min(vi, end - i) / (sampleRate * 8e-3));
+          left = voice[0][vi] * gain;
+          right = voice[1][vi] * gain;
+        }
+        if (music && ml && absolute < scoreEnd) {
+          const mi = absolute % ml;
+          const duck = vl && story.ducking !== false ? 1 - 0.62 * clamp(Math.min(1 + vi / (0.1 * sampleRate), 1 + (end - i) / (0.26 * sampleRate), i / (0.04 * sampleRate), (length - i) / (0.06 * sampleRate))) : 1;
+          const edge = clamp(Math.min(mi, ml - mi) / (0.012 * sampleRate));
+          const gain = musicGain * duck * edge * clamp(Math.min(absolute / (0.12 * sampleRate), (scoreEnd - absolute) / (0.5 * sampleRate)));
+          left += music[0][mi] * gain;
+          right += music[1][mi] * gain;
+        }
+        l[j] = limit(left);
+        r[j] = limit(right);
+      }
+    };
+  }
+
+  // src/web/sound.ts
+  var installed;
+  function voices() {
+    return installed ??= native("voices").catch((e) => {
+      installed = void 0;
+      throw e;
+    });
+  }
+  function autoVoice(story, shot, list) {
+    const lang = /[\u3400-\u9fff]/.test(shot.dialogue) ? "zh-" : "en-";
+    const available2 = list.filter((v) => v.language.startsWith(lang));
+    const actors = Array.from(new Set(story.shots.map((s) => s.speaker.trim()))).sort((a, b) => a.localeCompare(b, "zh-CN"));
+    const index = actors.indexOf(shot.speaker.trim());
+    return available2.length ? available2[index % available2.length] : void 0;
+  }
+  var decoded = /* @__PURE__ */ new Map();
+  var loading = /* @__PURE__ */ new Map();
+  var decoder;
+  async function decode(key, read2) {
+    const cached = decoded.get(key);
+    if (cached) {
+      decoded.delete(key);
+      decoded.set(key, cached);
+      return cached;
+    }
+    const flight = loading.get(key);
+    if (flight) return flight;
+    const pending2 = (async () => {
+      const bytes = await read2();
+      decoder ??= new OfflineAudioContext(2, 128, sampleRate);
+      const buffer = await decoder.decodeAudioData(bytes).catch(() => {
+        throw Error("无法解码音频，请检查文件或改用 WAV 格式");
+      });
+      if (!buffer.length || buffer.numberOfChannels > 2) throw Error("请使用有效的单声道或双声道音频");
+      const size = (b) => b.length * b.numberOfChannels * 4;
+      const limit2 = 128 * 1024 * 1024;
+      let total = size(buffer);
+      if (total <= limit2) {
+        for (const b of decoded.values()) total += size(b);
+        for (const [k, b] of decoded) {
+          if (total <= limit2) break;
+          decoded.delete(k);
+          total -= size(b);
+        }
+        decoded.set(key, buffer);
+      }
+      return buffer;
+    })();
+    loading.set(key, pending2);
+    try {
+      return await pending2;
+    } finally {
+      loading.delete(key);
+    }
+  }
+  function imported({ file, name }) {
+    return decode(file, async () => {
+      const url = file === "@tide" ? "/tide.wav" : "/audio/" + encodeURIComponent(file);
+      const response = await fetch(url);
+      if (!response.ok) throw Error("音频「" + name + "」缺失或无效，请重新导入");
+      return response.arrayBuffer();
+    });
+  }
+  async function voiceLine(story, shot) {
+    if (shot.recording) return imported(shot.recording);
+    const role = roleFor(story, shot), text3 = shot.dialogue.trim();
+    if (!text3) throw Error("请先输入台词或导入配音");
+    const voice = role.voice || autoVoice(story, shot, await voices())?.id || "";
+    const request = { voice, text: text3, rate: role.rate };
+    return decode(JSON.stringify(request), async () => {
+      const { data } = await native("synthesize", request);
+      return Uint8Array.from(atob(data), (c) => c.charCodeAt(0)).buffer;
+    });
+  }
+  function channels(b) {
+    return [b.getChannelData(0), b.getChannelData(b.numberOfChannels - 1)];
+  }
+  async function getScore(story) {
+    return scored(story) ? channels(await imported(story.music)) : void 0;
+  }
+  async function lineTracks(story, index, music) {
+    const shot = story.shots[index];
+    if (!voiced(shot)) return { music };
+    try {
+      const clip = await voiceLine(story, shot);
+      if (clip.duration > shot.seconds + 1e-3) {
+        const tip = clip.duration <= 120 ? "请把时长调到 " + Math.ceil(clip.duration) + " 秒或更长" : "请拆分台词或缩短录音";
+        throw Error("配音长 " + clip.duration.toFixed(2) + " 秒，" + tip);
+      }
+      return { music, voice: channels(clip) };
+    } catch (e) {
+      throw Error("第 " + (index + 1) + " 镜" + e.message);
+    }
+  }
+  var output;
+  function speakers() {
+    output ??= new AudioContext({ sampleRate });
+    if (output.state === "suspended") void output.resume();
+    return output;
+  }
+  function playClip(ctx, buffer, offset, volume = 1) {
+    const node = ctx.createBufferSource(), gain = ctx.createGain();
+    node.buffer = buffer;
+    gain.gain.value = volume;
+    node.connect(gain).connect(ctx.destination);
+    node.start(0, offset);
+    return node;
+  }
+  async function previewClip(story, index, offset, signal) {
+    const ctx = speakers();
+    const music = await getScore(story);
+    if (signal.aborted) return;
+    const tracks = await lineTracks(story, index, music);
+    if (signal.aborted) return;
+    const next = story.shots[index + 1];
+    if (next && voiced(next)) void voiceLine(story, next).catch(() => {
+    });
+    if (!tracks.voice && !tracks.music) return;
+    const buffer = ctx.createBuffer(2, story.shots[index].seconds * sampleRate, sampleRate);
+    mixShot(story, index, tracks)(0, ...channels(buffer));
+    const node = playClip(ctx, buffer, offset);
+    signal.addEventListener("abort", () => node.stop(), { once: true });
+  }
+
+  // src/web/mp4.ts
+  var fps2 = 24;
+  var rate = 48e3;
+  var step = rate / fps2;
+  var aacSamples = 1024;
+  var audioBitrate = 192e3;
+  var blockSize = 256 * 1024;
+  function join(...parts) {
+    const bytes = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const part of parts) {
+      bytes.set(part, at);
+      at += part.length;
+    }
+    return bytes;
+  }
+  function table(values) {
+    const bytes = new Uint8Array(values.length * 4);
+    const view = new DataView(bytes.buffer);
+    values.forEach((value, i) => view.setUint32(i * 4, value));
+    return bytes;
+  }
+  var words2 = (...values) => table(values);
+  var text2 = (value) => new TextEncoder().encode(value);
+  var box = (name, ...parts) => join(words2(parts.reduce((n, p) => n + p.length, 8)), text2(name), ...parts);
+  var full = (name, ...parts) => box(name, words2(0), ...parts);
+  var matrix = words2(65536, 0, 0, 0, 65536, 0, 0, 0, 1073741824);
+  var ftyp = box("ftyp", text2("isom"), words2(512), text2("isomiso2avc1mp41"));
+  function avc1(width, height, config) {
+    return box(
+      "avc1",
+      words2(0, 1),
+      new Uint8Array(16),
+      words2(width << 16 | height, 4718592, 4718592, 0),
+      Uint8Array.of(0, 1),
+      new Uint8Array(32),
+      words2(1638399),
+      box("avcC", config)
+    );
+  }
+  function mp4a(config) {
+    function descriptor(tag, ...parts) {
+      const data = join(...parts);
+      if (data.length >= 128) throw Error("不支持此 AAC 编码配置");
+      return join(Uint8Array.of(tag, data.length), data);
+    }
+    const decoder2 = descriptor(4, Uint8Array.of(64, 21, 0, 16, 0), words2(audioBitrate, audioBitrate), descriptor(5, config));
+    const es = descriptor(3, Uint8Array.of(0, 2, 0), decoder2, descriptor(6, Uint8Array.of(2)));
+    return box("mp4a", words2(0, 1, 0, 0, 131088, 0, rate << 16), full("esds", es));
+  }
+  var Track = class {
+    config;
+    sizes = [];
+    offsets = [];
+    keys = [];
+    describe(config) {
+      if (!config) return;
+      const bytes = ArrayBuffer.isView(config) ? new Uint8Array(config.buffer, config.byteOffset, config.byteLength) : new Uint8Array(config);
+      if (!this.config) this.config = bytes.slice();
+      else if (this.config.length !== bytes.length || bytes.some((n, i) => n !== this.config[i])) throw Error("导出过程中编码格式发生变化");
+    }
+  };
+  function track(t, duration2, width = 0, height = 0) {
+    const video = width > 0, id2 = video ? 1 : 2, delta = video ? step : aacSamples;
+    const count = t.sizes.length;
+    if (!t.config?.length || count !== Math.ceil(duration2 / delta) || video && t.keys[0] !== 1)
+      throw Error((video ? "视频" : "音频") + "帧不完整，请检查 WebView2 编码支持");
+    const tkhd = box("tkhd", words2(7, 0, 0, id2, 0, duration2, 0, 0, 0, video ? 0 : 16777216), matrix, words2(width << 16, height << 16));
+    const mdhd = full("mdhd", words2(0, 0, rate, duration2, 1438908416));
+    const hdlr = full("hdlr", words2(0), text2(video ? "vide" : "soun"), words2(0, 0, 0), text2(video ? "Video\0" : "Sound\0"));
+    const header = video ? box("vmhd", words2(1, 0, 0)) : full("smhd", words2(0));
+    const dinf = box("dinf", full("dref", words2(1), box("url ", words2(1))));
+    const stsd = full("stsd", words2(1), video ? avc1(width, height, t.config) : mp4a(t.config));
+    const tail = duration2 % delta;
+    const stts = full("stts", tail ? words2(2, count - 1, delta, 1, tail) : words2(1, count, delta));
+    const sync = video ? full("stss", words2(t.keys.length), table(t.keys)) : new Uint8Array();
+    const stbl = box(
+      "stbl",
+      stsd,
+      stts,
+      sync,
+      full("stsc", words2(1, 1, 1, 1)),
+      full("stsz", words2(0, count), table(t.sizes)),
+      full("stco", words2(count), table(t.offsets))
+    );
+    return box("trak", tkhd, box("mdia", mdhd, hdlr, box("minf", header, dinf, stbl)));
+  }
+  function movie(video, audio, width, height, duration2) {
+    const mvhd = full("mvhd", words2(0, 0, rate, duration2, 65536, 16777216, 0, 0), matrix, new Uint8Array(24), words2(3));
+    return box("moov", mvhd, track(video, duration2, width, height), track(audio, duration2));
+  }
+  var Packets = class {
+    constructor(emit) {
+      this.emit = emit;
+      this.block.set(ftyp);
+    }
+    emit;
+    block = new Uint8Array(blockSize);
+    base = 0;
+    header = ftyp.length;
+    end = this.header + 8;
+    drain() {
+      if (this.end === this.header + 8) return;
+      new DataView(this.block.buffer).setUint32(this.header, this.end - this.header);
+      this.block.set(text2("mdat"), this.header + 4);
+      this.emit(this.block.subarray(0, this.end));
+      this.base += this.end;
+      this.header = 0;
+      this.end = 8;
+    }
+    append(t, sample, description) {
+      if (!sample.byteLength) throw Error("MP4 编码器输出了空数据");
+      t.describe(description);
+      if (this.end + sample.byteLength > this.block.length) {
+        this.drain();
+        this.block = new Uint8Array(Math.max(blockSize, this.end + sample.byteLength));
+        if (this.header) this.block.set(ftyp);
+      }
+      if (this.base + this.end + sample.byteLength > 2 ** 31) throw Error("MP4 超过 2 GiB，请分段导出");
+      t.sizes.push(sample.byteLength);
+      t.offsets.push(this.base + this.end);
+      sample.copyTo(this.block.subarray(this.end, this.end + sample.byteLength));
+      this.end += sample.byteLength;
+    }
+  };
+  async function createMp4(width, height, seconds, write2, signal) {
+    signal.throwIfAborted();
+    if (!Number.isInteger(seconds) || seconds < 1 || seconds > 14400) throw Error("无效的漫剧时长");
+    const vc = {
+      codec: "avc1.42001f",
+      width,
+      height,
+      framerate: fps2,
+      bitrate: 4e6,
+      latencyMode: "quality",
+      avc: { format: "avc" }
+    };
+    const ac = { codec: "mp4a.40.2", sampleRate: rate, numberOfChannels: 2, bitrate: audioBitrate };
+    if (typeof VideoEncoder === "undefined" || typeof AudioEncoder === "undefined" || !(await VideoEncoder.isConfigSupported(vc)).supported || !(await AudioEncoder.isConfigSupported(ac)).supported)
+      throw Error("当前 WebView2 不支持 H.264 或 AAC 编码，请更新运行环境或导出 WebM");
+    signal.throwIfAborted();
+    const video = new Track(), audio = new Track();
+    let ve, ae;
+    let closed = false, failure;
+    let writes = Promise.resolve(), queued = 0, frames = 0;
+    function close() {
+      if (closed) return;
+      closed = true;
+      signal.removeEventListener("abort", close);
+      if (ve && ve.state !== "closed") ve.close();
+      if (ae && ae.state !== "closed") ae.close();
+    }
+    function fail(e) {
+      failure ??= e;
+      close();
+    }
+    function check() {
+      signal.throwIfAborted();
+      if (failure) throw failure;
+      if (closed) throw Error("MP4 导出已结束");
+    }
+    const packets = new Packets((bytes) => {
+      queued += bytes.length;
+      writes = writes.then(async () => {
+        if (!closed) await write2(bytes);
+        queued -= bytes.length;
+      }).catch(fail);
+    });
+    function push(t, sample, config) {
+      if (closed) return;
+      if (t === video && sample.type === "key") t.keys.push(t.sizes.length + 1);
+      try {
+        packets.append(t, sample, config);
+      } catch (e) {
+        fail(e);
+      }
+    }
+    try {
+      ve = new VideoEncoder({ error: fail, output: (c, m) => push(video, c, m?.decoderConfig?.description) });
+      ae = new AudioEncoder({ error: fail, output: (c, m) => push(audio, c, m?.decoderConfig?.description) });
+      ve.configure(vc);
+      ae.configure(ac);
+    } catch (e) {
+      close();
+      throw e;
+    }
+    signal.addEventListener("abort", close, { once: true });
+    const pcm = new Float32Array(2 * step);
+    async function frame(canvas, left, right) {
+      try {
+        check();
+        if (canvas.width !== width || canvas.height !== height || left.length !== step || right.length !== step || frames >= seconds * fps2)
+          throw Error("MP4 画面尺寸或音频采样数不匹配");
+        const deadline = performance.now() + 3e4;
+        while (ve.encodeQueueSize > 8 || ae.encodeQueueSize > 8 || queued > 2 * blockSize) {
+          if (performance.now() > deadline) throw Error("MP4 编码或写入超时，请检查本地磁盘");
+          await new Promise((resolve) => setTimeout(resolve, 4));
+          check();
+        }
+        const timestamp2 = Math.round(frames * 1e6 / fps2), duration2 = Math.round((frames + 1) * 1e6 / fps2) - timestamp2;
+        const image = new VideoFrame(canvas, { timestamp: timestamp2, duration: duration2 });
+        try {
+          ve.encode(image, { keyFrame: frames % fps2 === 0 });
+        } finally {
+          image.close();
+        }
+        pcm.set(left);
+        pcm.set(right, step);
+        const sound = new AudioData({ ...ac, format: "f32-planar", numberOfFrames: step, data: pcm, timestamp: timestamp2 });
+        try {
+          ae.encode(sound);
+        } finally {
+          sound.close();
+        }
+        frames++;
+      } catch (e) {
+        close();
+        throw failure ?? e;
+      }
+    }
+    async function finish() {
+      try {
+        check();
+        if (frames !== seconds * fps2) throw Error("缺少分镜画面，无法完成 MP4 导出");
+        await Promise.all([ve.flush(), ae.flush()]);
+        check();
+        packets.drain();
+        await writes;
+        check();
+        const index = movie(video, audio, width, height, seconds * rate);
+        if (packets.base + index.length > 2 ** 31) throw Error("MP4 超过 2 GiB，请分段导出");
+        for (let pos = 0; pos < index.length; pos += blockSize) {
+          await write2(index.subarray(pos, pos + blockSize));
+          check();
+        }
+      } catch (e) {
+        throw failure ?? signal.reason ?? e;
+      } finally {
+        close();
+      }
+    }
+    return { frame, finish, close };
   }
 
   // src/web/renderStory.ts
@@ -1760,17 +2246,17 @@
       if (el instanceof HTMLVideoElement) el.load();
     } };
   }
-  function painter(ctx, el, shot) {
+  function painter(ctx, el, shot, previous) {
     const { width: w, height: h } = ctx.canvas;
     const [sw, sh] = el instanceof HTMLVideoElement ? [el.videoWidth, el.videoHeight] : [el.naturalWidth, el.naturalHeight];
     const scale = Math.min(w / sw, h / sh), dw = sw * scale, dh = sh * scale;
     const speaker = shot.speaker.trim();
-    const text2 = shot.dialogue.trim() && (speaker ? speaker + "：" : "") + shot.dialogue.trim();
+    const text3 = shot.dialogue.trim() && (speaker ? speaker + "：" : "") + shot.dialogue.trim();
     let font = w > h ? 36 : 32, lines = [];
-    while (text2) {
+    while (text3) {
       ctx.font = "600 " + font + 'px "Microsoft YaHei UI",sans-serif';
       lines = [];
-      for (const paragraph of text2.split(/\r?\n/)) {
+      for (const paragraph of text3.split(/\r?\n/)) {
         let line = "";
         for (const char of paragraph) {
           if (ctx.measureText(line + char).width > w * 0.86) {
@@ -1787,11 +2273,48 @@
     }
     const boxW = Math.max(0, ...lines.map((line) => ctx.measureText(line).width)) + font;
     const lineH = font * 1.45, boxH = lineH * lines.length + font * 0.45, top = h * 0.93 - boxH;
-    return () => {
-      ctx.fillStyle = "#101522";
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
-      if (!text2) return;
+    let backdrop;
+    if (shot.blurEdges && el instanceof HTMLImageElement) {
+      backdrop = document.createElement("canvas");
+      backdrop.width = w;
+      backdrop.height = h;
+      const bg = backdrop.getContext("2d");
+      const zoom = Math.max(w / sw, h / sh) * 1.16;
+      bg.filter = "blur(" + Math.round(w * 0.022) + "px) brightness(0.65)";
+      bg.drawImage(el, (w - sw * zoom) / 2, (h - sh * zoom) / 2, sw * zoom, sh * zoom);
+    }
+    function draw(target = ctx) {
+      target.fillStyle = "#101522";
+      target.fillRect(0, 0, w, h);
+      if (backdrop) target.drawImage(backdrop, 0, 0);
+      target.drawImage(el, (w - dw) / 2, (h - dh) / 2, dw, dh);
+    }
+    function lastFrame() {
+      const copy = document.createElement("canvas");
+      copy.width = w;
+      copy.height = h;
+      draw(copy.getContext("2d"));
+      return copy;
+    }
+    function paint(time2 = 0) {
+      const fx = transitionAt(shot, time2);
+      if (previous && fx.active) {
+        ctx.save();
+        ctx.fillStyle = "#101522";
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalAlpha = fx.prevOpacity;
+        ctx.drawImage(previous, 0, 0);
+        ctx.globalAlpha = fx.opacity;
+        ctx.translate(fx.x * w, 0);
+        if (fx.clip) {
+          ctx.beginPath();
+          ctx.rect(0, 0, (1 - fx.clip) * w, h);
+          ctx.clip();
+        }
+        draw();
+        ctx.restore();
+      } else draw();
+      if (!text3) return;
       ctx.fillStyle = "rgba(8,12,22,.68)";
       ctx.beginPath();
       ctx.roundRect((w - boxW) / 2, top, boxW, boxH, 10);
@@ -1800,10 +2323,10 @@
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       lines.forEach((line, i) => ctx.fillText(line, w / 2, top + font * 0.225 + lineH * (i + 0.5)));
-    };
+    }
+    return { paint, lastFrame };
   }
-  async function encode(blob) {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
+  function encode(bytes) {
     let binary = "";
     for (let i = 0; i < bytes.length; i += 16384) binary += String.fromCharCode(...bytes.subarray(i, i + 16384));
     return btoa(binary);
@@ -1841,7 +2364,7 @@
         for (let pos = 0; pos < blob.size; pos += chunkSize) {
           if (control.signal.aborted) return;
           const part = blob.slice(pos, pos + chunkSize);
-          await native("render", { op: "write", session, offset, data: await encode(part) });
+          await native("render", { op: "write", session, offset, data: encode(new Uint8Array(await part.arrayBuffer())) });
           offset += part.size;
         }
         queued -= data.size;
@@ -1881,12 +2404,13 @@
       if (signal.aborted) return false;
       const total = story.shots.reduce((sum, s) => sum + s.seconds * 1e3, 0);
       let start = 0, until = 0, progress = -1;
+      let previous;
       current = prepare(clips[0], 0, control);
       for (const [i, shot] of story.shots.entries()) {
         await current.ready;
         control.signal.throwIfAborted();
         const el = current.el;
-        const paint = painter(ctx, el, shot);
+        const { paint, lastFrame } = painter(ctx, el, shot, previous);
         await current.play();
         control.signal.throwIfAborted();
         if (!stream) {
@@ -1901,7 +2425,7 @@
         let now = performance.now();
         do {
           control.signal.throwIfAborted();
-          paint();
+          paint((now - start - until) / 1e3 + shot.seconds);
           const pct = Math.min(99, Math.floor((now - start) / total * 100));
           if (pct !== progress) {
             onProgress(pct);
@@ -1910,6 +2434,7 @@
           await new Promise((resolve) => setTimeout(resolve, 1e3 / 24));
           now = performance.now();
         } while (now - start < until);
+        if (next) previous = lastFrame();
         current.dispose();
         current = next;
         next = void 0;
@@ -1931,9 +2456,193 @@
       current?.dispose();
       next?.dispose();
       await stop?.();
-      stream?.getTracks().forEach((track) => track.stop());
+      stream?.getTracks().forEach((track2) => track2.stop());
       if (!saved) await native("render", { op: "cancel", session });
     }
+  }
+  function seekFrame(video, time2, signal) {
+    if (!Number.isFinite(video.duration) || video.duration <= 0) throw Error("素材缺少有效时长，请换用可定位的视频");
+    const at = time2 % video.duration;
+    if (Math.abs(video.currentTime - at) < 1e-5 && video.readyState >= 2) return;
+    return new Promise((resolve, reject) => {
+      let painted = false, seeked = false, fallback = 0;
+      function done(error) {
+        clearTimeout(timer);
+        clearTimeout(fallback);
+        video.cancelVideoFrameCallback?.(callback);
+        video.removeEventListener("seeked", ready);
+        signal.removeEventListener("abort", abort);
+        if (error) reject(error);
+        else resolve();
+      }
+      function ready() {
+        seeked = true;
+        if (painted) done();
+        else fallback = window.setTimeout(() => done(), 40);
+      }
+      const abort = () => done(signal.reason);
+      const timer = setTimeout(() => done(Error("视频定位超时，请检查素材文件")), 1e4);
+      const callback = video.requestVideoFrameCallback?.(() => {
+        painted = true;
+        if (seeked) done();
+      });
+      signal.addEventListener("abort", abort, { once: true });
+      video.addEventListener("seeked", ready, { once: true });
+      video.currentTime = at;
+    });
+  }
+  async function renderMp4(story, products, signal, onProgress) {
+    if (signal.aborted) return false;
+    const clips = sources(story, products);
+    if (!audible(story)) throw Error("请先在「声音与转场」添加配音或背景音乐，也可导出静音 WebM");
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = sizes[story.ratio];
+    const ctx = canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw Error("无法初始化画面");
+    const session = await native("render", { op: "begin", format: "mp4", name: story.name });
+    if (!session) return false;
+    const control = new AbortController();
+    const abort = () => control.abort(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    let bytes = 0, saved = false;
+    async function write2(block) {
+      for (let pos = 0; pos < block.length; pos += chunkSize) {
+        control.signal.throwIfAborted();
+        const part = block.subarray(pos, pos + chunkSize);
+        await native("render", { op: "write", session, offset: bytes, data: encode(part) });
+        bytes += part.length;
+      }
+    }
+    let encoder;
+    try {
+      if (signal.aborted) return false;
+      const total = story.shots.reduce((n, s) => n + s.seconds, 0);
+      encoder = await createMp4(canvas.width, canvas.height, total, write2, control.signal);
+      const music = await getScore(story);
+      const l = new Float32Array(frameLength), r = new Float32Array(frameLength);
+      let previous, frames = 0, progress = -1, hasSignal = false;
+      for (const [i, shot] of story.shots.entries()) {
+        control.signal.throwIfAborted();
+        const clip = prepare(clips[i], i, control);
+        try {
+          const [, tracks] = await Promise.all([clip.ready, lineTracks(story, i, music)]);
+          control.signal.throwIfAborted();
+          const { paint, lastFrame } = painter(ctx, clip.el, shot, previous);
+          const fill = mixShot(story, i, tracks);
+          for (let j = 0; j < shot.seconds * fps; j++) {
+            control.signal.throwIfAborted();
+            if (clip.el instanceof HTMLVideoElement) await seekFrame(clip.el, j / fps, control.signal);
+            paint(j / fps);
+            fill(j * frameLength, l, r);
+            if (!hasSignal) hasSignal = l.some((x) => Math.abs(x) > 1e-4) || r.some((x) => Math.abs(x) > 1e-4);
+            await encoder.frame(canvas, l, r);
+            const pct = Math.min(99, Math.floor(++frames / (total * fps) * 100));
+            if (pct !== progress) {
+              onProgress(pct);
+              progress = pct;
+            }
+          }
+          previous = i + 1 < clips.length && story.shots[i + 1].transition ? lastFrame() : void 0;
+        } finally {
+          clip.dispose();
+        }
+      }
+      if (!hasSignal) throw Error("混音结果为静音，请检查配音与音乐音量");
+      await encoder.finish();
+      control.signal.throwIfAborted();
+      await native("render", { op: "finish", session, bytes });
+      saved = true;
+      onProgress(100);
+      return true;
+    } catch (e) {
+      if (signal.aborted) return false;
+      throw control.signal.reason ?? e;
+    } finally {
+      signal.removeEventListener("abort", abort);
+      encoder?.close();
+      control.abort();
+      if (!saved) await native("render", { op: "cancel", session });
+    }
+  }
+
+  // src/web/SoundPanel.tsx
+  function SoundIcon({ kind = "voice", size = 16 }) {
+    return /* @__PURE__ */ MatrUI.createElement("svg", { width: size, height: size, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true }, kind === "voice" ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("rect", { x: "9", y: "2", width: "6", height: "13", rx: "3" }), /* @__PURE__ */ MatrUI.createElement("path", { d: "M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M9 22h6" })) : kind === "music" ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("path", { d: "M9 18V5l12-3v13" }), /* @__PURE__ */ MatrUI.createElement("ellipse", { cx: "6", cy: "18", rx: "3", ry: "2.5" }), /* @__PURE__ */ MatrUI.createElement("ellipse", { cx: "18", cy: "15", rx: "3", ry: "2.5" })) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("path", { d: "M3 9h4l5-5v16l-5-5H3z" }), /* @__PURE__ */ MatrUI.createElement("path", { d: kind === "muted" ? "M16 9l6 6m0-6-6 6" : "M16 8q4 4 0 8m3-11q7 7 0 14" })));
+  }
+  function Slider({ label: label2, value, set, min = 0, max = 100, step: step2 = 1, format }) {
+    return /* @__PURE__ */ MatrUI.createElement("label", { className: "mix-slider" }, /* @__PURE__ */ MatrUI.createElement("span", null, label2), /* @__PURE__ */ MatrUI.createElement(
+      "input",
+      {
+        type: "range",
+        min,
+        max,
+        step: step2,
+        "aria-label": label2,
+        value,
+        onChange: (e) => set(Number(e.target.value)),
+        style: { "--pct": (value - min) / (max - min) * 100 + "%" }
+      }
+    ), /* @__PURE__ */ MatrUI.createElement("b", null, format ?? value + "%"));
+  }
+  function SoundPanel({ story, index, patch, edit, load, silent, pause }) {
+    const { toast } = useStudio();
+    const shot = story.shots[index], role = roleFor(story, shot);
+    const [installed2, list] = useState([]);
+    const [duration2, measure] = useState();
+    const [audition, mark] = useState();
+    const current = useRef();
+    const nonce = useRef(0);
+    const transition = shot.transition ?? "cut", ms = shot.transitionMs ?? 500;
+    const match = autoVoice(story, shot, installed2);
+    const other = story.shots.filter((s) => s.speaker.trim() === role.speaker).length;
+    function stop() {
+      ++nonce.current;
+      current.current?.stop();
+      current.current = void 0;
+      mark(void 0);
+    }
+    useEffect(() => {
+      void voices().then(list).catch(report);
+    }, []);
+    useEffect(() => {
+      stop();
+      return stop;
+    }, [story, silent]);
+    useEffect(() => measure(void 0), [role.voice, role.rate, shot.dialogue, shot.recording, role.speaker]);
+    async function listen(kind) {
+      stop();
+      if (audition === kind) return;
+      const id2 = nonce.current;
+      mark(kind);
+      try {
+        const ctx = speakers();
+        const clip = kind === "music" ? await imported(story.music) : await voiceLine(story, shot);
+        if (nonce.current !== id2) return;
+        if (kind === "voice") measure(clip.duration);
+        const volume = kind === "music" ? story.musicLevel ?? 30 : shot.volume ?? 100;
+        const node = playClip(ctx, clip, 0, volume / 100);
+        current.current = node;
+        node.onended = () => {
+          if (nonce.current === id2) {
+            mark(void 0);
+            current.current = void 0;
+          }
+        };
+      } catch (e) {
+        if (nonce.current === id2) {
+          report(e);
+          mark(void 0);
+        }
+      }
+    }
+    function setRole(changes, key = "") {
+      patch({ roles: updateRole(story, { ...role, ...changes }) }, key);
+    }
+    const VoicePlay = audition === "voice" ? Pause : Play, MusicPlay = audition === "music" ? Pause : Play;
+    return /* @__PURE__ */ MatrUI.createElement("div", { className: "sound-panel", onPointerDownCapture: pause, onFocusCapture: pause }, /* @__PURE__ */ MatrUI.createElement("section", null, /* @__PURE__ */ MatrUI.createElement("h3", null, /* @__PURE__ */ MatrUI.createElement(SoundIcon, null), "角色配音", /* @__PURE__ */ MatrUI.createElement("span", { className: "push", title: role.speaker }, role.speaker || "旁白"), /* @__PURE__ */ MatrUI.createElement(Switch, { label: "启用本镜配音", value: !shot.muted, set: (enabled) => edit({ muted: !enabled }) })), !shot.muted && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, shot.recording ? /* @__PURE__ */ MatrUI.createElement("div", { className: "audio-file" }, /* @__PURE__ */ MatrUI.createElement("span", { title: shot.recording.name }, shot.recording.name), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "移除录音，恢复角色配音", onClick: () => edit({ recording: void 0 }) }, /* @__PURE__ */ MatrUI.createElement(X, { size: 14 }))) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("label", { className: "sound-picker" }, /* @__PURE__ */ MatrUI.createElement("select", { "aria-label": "角色音色", value: role.voice, onChange: (e) => setRole({ voice: e.target.value }) }, /* @__PURE__ */ MatrUI.createElement("option", { value: "" }, "自动匹配", match ? " · " + match.name.replace(/^Microsoft /, "") : ""), role.voice && !installed2.some((v) => v.id === role.voice) && /* @__PURE__ */ MatrUI.createElement("option", { value: role.voice }, "音色缺失，请重新选择"), installed2.map((v) => /* @__PURE__ */ MatrUI.createElement("option", { key: v.id, value: v.id }, v.name.replace(/^Microsoft /, ""), " · ", v.language))), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 15 })), /* @__PURE__ */ MatrUI.createElement("div", { className: "sound-note" }, shot.dialogue.trim() ? "同名角色共 " + other + " 镜，共用音色与语速。" : "在「镜头编辑」输入台词，或直接导入录音。"), /* @__PURE__ */ MatrUI.createElement(Slider, { label: "语速", min: 0.6, max: 1.6, step: 0.01, value: role.rate, format: role.rate.toFixed(2) + "×", set: (rate2) => setRole({ rate: rate2 }, "rate" + role.speaker) })), /* @__PURE__ */ MatrUI.createElement(Slider, { label: "人声", value: shot.volume ?? 100, set: (volume) => edit({ volume }, "volume") })), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-buttons" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: shot.muted || shot.volume === 0 || !shot.recording && !shot.dialogue.trim(), onClick: () => listen("voice") }, /* @__PURE__ */ MatrUI.createElement(VoicePlay, { size: 14 }), audition === "voice" ? "停止" : "试听台词"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: () => load(false) }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 14 }), "导入配音")), duration2 != null && !shot.muted && /* @__PURE__ */ MatrUI.createElement("div", { className: "duration-fit" + (duration2 > shot.seconds + 1e-3 ? " over" : "") }, /* @__PURE__ */ MatrUI.createElement("span", null, "配音 ", duration2.toFixed(2), " 秒 · 镜头 ", shot.seconds, " 秒"), duration2 > shot.seconds + 1e-3 && (duration2 <= 120 ? /* @__PURE__ */ MatrUI.createElement("button", { className: "push", onClick: () => edit({ seconds: Math.ceil(duration2) }) }, "延长至 ", Math.ceil(duration2), " 秒") : /* @__PURE__ */ MatrUI.createElement("span", null, "请缩短台词")))), /* @__PURE__ */ MatrUI.createElement("section", null, /* @__PURE__ */ MatrUI.createElement("h3", null, /* @__PURE__ */ MatrUI.createElement(SoundIcon, { kind: "music" }), "背景音乐", /* @__PURE__ */ MatrUI.createElement("small", null, "全剧"), /* @__PURE__ */ MatrUI.createElement("button", { className: "mix-link push", onClick: () => load(true) }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 14 }), "导入音乐")), story.music ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "audio-file music" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", disabled: story.musicLevel === 0, title: "试听音乐", onClick: () => listen("music") }, /* @__PURE__ */ MatrUI.createElement(MusicPlay, { size: 13, fill: "currentColor" })), /* @__PURE__ */ MatrUI.createElement("span", { title: story.music.name }, story.music.name), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "移除背景音乐", onClick: () => patch({ music: void 0 }) }, /* @__PURE__ */ MatrUI.createElement(X, { size: 14 }))), /* @__PURE__ */ MatrUI.createElement(Slider, { label: "配乐", value: story.musicLevel ?? 30, set: (musicLevel) => patch({ musicLevel }, "musicLevel") }), /* @__PURE__ */ MatrUI.createElement("div", { className: "sound-flags" }, /* @__PURE__ */ MatrUI.createElement("label", null, /* @__PURE__ */ MatrUI.createElement("input", { type: "checkbox", checked: story.loopMusic !== false, onChange: (e) => patch({ loopMusic: e.target.checked }) }), "循环"), /* @__PURE__ */ MatrUI.createElement("label", null, /* @__PURE__ */ MatrUI.createElement("input", { type: "checkbox", checked: story.ducking !== false, onChange: (e) => patch({ ducking: e.target.checked }) }), "对白时压低音乐"))) : /* @__PURE__ */ MatrUI.createElement("button", { className: "btn add-score", onClick: () => patch({ music: soundtrack, musicLevel: 35 }) }, /* @__PURE__ */ MatrUI.createElement(SoundIcon, { kind: "music", size: 14 }), "使用内置配乐《海风来信》")), /* @__PURE__ */ MatrUI.createElement("section", null, /* @__PURE__ */ MatrUI.createElement("h3", null, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 16 }), "转场", /* @__PURE__ */ MatrUI.createElement("small", null, index ? "进入本镜" : "从第二镜生效")), /* @__PURE__ */ MatrUI.createElement("div", { className: "fx-choices" }, Object.keys(transitions).map((mode) => /* @__PURE__ */ MatrUI.createElement("button", { key: mode, "aria-pressed": transition === mode, onClick: () => edit({ transition: mode }) }, /* @__PURE__ */ MatrUI.createElement("i", { className: "fx-" + mode }), mode === "cut" ? "直切" : transitions[mode]))), transition !== "cut" && /* @__PURE__ */ MatrUI.createElement(Slider, { label: "时长", min: 100, max: 1e3, step: 50, value: ms, format: ms / 1e3 + " 秒", set: (transitionMs) => edit({ transitionMs }, "transitionMs") }), /* @__PURE__ */ MatrUI.createElement("button", { className: "mix-link all-fx", disabled: story.shots.length < 2, onClick: () => {
+      patch({ shots: story.shots.map((s, i) => i ? { ...s, transition, transitionMs: ms } : s) });
+      toast("已从第二镜起统一转场，可按 Ctrl+Z 撤销");
+    } }, "将转场应用到全剧")));
   }
 
   // src/web/StoryDesk.tsx
@@ -1941,7 +2650,7 @@
   var number = (i) => String(i + 1).padStart(2, "0");
   var label = (s, i) => s.title || s.scene.trim() || "分镜 " + number(i);
   var ratios = ["16:9", "9:16", "1:1"];
-  function StoryFrame({ shot, source: source2, playing, offset, choose }) {
+  function StoryFrame({ shot, source: source2, playing, offset, choose, previous }) {
     const video = useRef(null);
     const [failed, fail] = useState(false);
     useEffect(() => {
@@ -1959,7 +2668,12 @@
       return () => el.removeEventListener("loadedmetadata", sync);
     }, [playing, playing ? 0 : offset, source2?.url]);
     const speaker = shot.speaker.trim();
-    return /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, !source2 || failed ? /* @__PURE__ */ MatrUI.createElement("button", { className: "missing-frame", onClick: choose }, /* @__PURE__ */ MatrUI.createElement(Images, { size: 30 }), /* @__PURE__ */ MatrUI.createElement("strong", null, shot.file ? "找不到此素材，点击更换" : "为此镜头选择素材"), /* @__PURE__ */ MatrUI.createElement("span", null, shot.scene || "从作品库选择，也可以导入本地图片或视频")) : source2.mode === "image" ? /* @__PURE__ */ MatrUI.createElement("img", { src: source2.url, alt: source2.name, onError: () => fail(true) }) : /* @__PURE__ */ MatrUI.createElement("video", { ref: video, loop: true, muted: true, playsInline: true, preload: "auto", src: source2.url, onError: () => fail(true) }), shot.dialogue.trim() && /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-caption" }, speaker && speaker + "：", shot.dialogue.trim()));
+    const fx = transitionAt(shot, offset);
+    const blend = source2 && !failed && previous && fx.active && (playing || offset > 0);
+    return /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, blend && /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-layer", style: { opacity: fx.prevOpacity } }, previous.source.mode === "image" ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, previous.blurEdges && /* @__PURE__ */ MatrUI.createElement("img", { className: "edge-fill", src: previous.source.url, alt: "" }), /* @__PURE__ */ MatrUI.createElement("img", { src: previous.source.url, alt: "" })) : /* @__PURE__ */ MatrUI.createElement("video", { muted: true, src: previous.source.url, preload: "auto", onLoadedMetadata: (e) => {
+      const v = e.currentTarget;
+      if (Number.isFinite(v.duration) && v.duration > 0) v.currentTime = Math.max(0, previous.seconds - 1 / 24) % v.duration;
+    } })), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-layer", style: blend ? { opacity: fx.opacity, transform: "translateX(" + fx.x * 100 + "%)", clipPath: "inset(0 " + fx.clip * 100 + "% 0 0)" } : void 0 }, !source2 || failed ? /* @__PURE__ */ MatrUI.createElement("button", { className: "missing-frame", onClick: choose }, /* @__PURE__ */ MatrUI.createElement(Images, { size: 30 }), /* @__PURE__ */ MatrUI.createElement("strong", null, shot.file ? "找不到此素材，点击更换" : "为此镜头选择素材"), /* @__PURE__ */ MatrUI.createElement("span", null, shot.scene || "从作品库选择，也可以导入本地图片或视频")) : source2.mode === "image" ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, shot.blurEdges && /* @__PURE__ */ MatrUI.createElement("img", { className: "edge-fill", src: source2.url, alt: "" }), /* @__PURE__ */ MatrUI.createElement("img", { src: source2.url, alt: source2.name, onError: () => fail(true) })) : /* @__PURE__ */ MatrUI.createElement("video", { ref: video, loop: true, muted: true, playsInline: true, preload: "auto", src: source2.url, onError: () => fail(true) })), shot.dialogue.trim() && /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-caption" }, speaker && speaker + "：", shot.dialogue.trim()));
   }
   function loadDraft() {
     const saved = read("story", null);
@@ -1978,26 +2692,33 @@
     const [index, select] = useState(0);
     const [offset, seek] = useState(0);
     const [playing, play] = useState(false);
-    const [general, settings] = useState(false);
+    const [panel, setPanel] = useState("edit");
+    const general = panel === "general";
+    const settings = (value) => setPanel(value ? "general" : "edit");
+    const [muted, mute] = useState(false);
+    const [ready, running] = useState(false);
     const [dialog, open] = useState();
+    const [mp4, withAudio] = useState(false);
     const [busy, wait] = useState(false);
     const [percent, progress] = useState(0);
     const render = useRef();
+    const audioPicker = useRef(0);
     const history = useRef({ undo: [], redo: [], key: "", time: 0 });
     const dirty = useRef(false);
     const board = useRef(null);
-    const track = useRef(null);
+    const track2 = useRef(null);
     const drag = useRef();
     const { shots } = story, shot = shots[index];
     const library = useRef();
     if (library.current?.products !== products) library.current = { products, sources: footage(products) };
     const { sources: sources2 } = library.current, source2 = shot.file ? sources2.get(shot.file) : void 0;
+    const prior = shots[index - 1], previous = prior?.file ? sources2.get(prior.file) : void 0;
     const total = shots.reduce((sum, s) => sum + s.seconds, 0);
     const start = shots.slice(0, index).reduce((sum, s) => sum + s.seconds, 0);
     const filled = shots.filter((s) => s.file && sources2.has(s.file)).length;
     const current = start + offset;
     const room = storyLimits.shots - shots.length;
-    const empty = shots.length === 1 && !shot.scene && !shot.title && !shot.speaker && !shot.dialogue && !shot.file;
+    const empty = shots.length === 1 && !shot.scene && !shot.title && !shot.speaker && !shot.dialogue && !shot.file && !shot.recording;
     const { undo, redo } = history.current;
     const latest = useRef(story);
     latest.current = story;
@@ -2097,6 +2818,27 @@
         wait(false);
       }
     }
+    async function loadAudio(music) {
+      if (busy) return;
+      const ticket = ++audioPicker.current;
+      play(false);
+      wait(true);
+      open("audio");
+      try {
+        const item = await native("importAudio");
+        if (!item || ticket !== audioPicker.current) return;
+        if (music) change({ ...story, music: item, musicLevel: story.musicLevel || 30 });
+        else edit({ recording: item, muted: false, volume: shot.volume || 100 });
+        toast(music ? "已添加全剧背景音乐" : "已为当前镜头添加配音");
+      } catch (e) {
+        if (ticket === audioPicker.current) report(e);
+      } finally {
+        if (ticket === audioPicker.current) {
+          wait(false);
+          open(void 0);
+        }
+      }
+    }
     async function openStory() {
       try {
         const raw = await native("openStory");
@@ -2107,22 +2849,24 @@
     }
     async function exportFile(subtitles = false) {
       try {
-        const text2 = storySrt(story);
-        if (subtitles && !text2) return toast("请先为分镜填写台词");
-        const ok = subtitles ? await native("exportSubtitles", { name: story.name, text: text2 }) : await native("exportStory", { version: 1, story });
+        const text3 = storySrt(story);
+        if (subtitles && !text3) return toast("请先为分镜填写台词");
+        const ok = subtitles ? await native("exportSubtitles", { name: story.name, text: text3 }) : await native("exportStory", { version: 1, story });
         if (ok) toast(subtitles ? "已导出 SRT 字幕" : "已导出漫剧工程，素材保留在本机作品库");
       } catch (e) {
         report(e);
       }
     }
-    async function movie() {
+    async function movie2(sound = false) {
       if (render.current) return;
       const controller = new AbortController();
       render.current = controller;
       progress(0);
+      withAudio(sound);
       open("render");
       try {
-        if (await renderStory(story, products, controller.signal, progress)) toast("已导出带字幕的静音 WebM");
+        const renderMovie = sound ? renderMp4 : renderStory;
+        if (await renderMovie(story, products, controller.signal, progress)) toast(sound ? "已导出有声 MP4 · H.264 + AAC" : "已导出带字幕的静音 WebM");
       } catch (e) {
         report(e);
       } finally {
@@ -2150,6 +2894,8 @@
     function shortcuts() {
       const actions = [
         { label: "从当前镜头播放", icon: Play, key: "空格", run: togglePlay },
+        { label: "声音与转场", icon: Layers, keywords: "角色配音 音色 试听 背景音乐 BGM 混音 叠化", run: () => setPanel("sound") },
+        { label: "导出有声 MP4", icon: FileVideo, keywords: "配乐 配音 视频", key: "Ctrl Shift E", run: () => movie2(true) },
         { label: "选择分镜素材", icon: Images, keywords: "作品库 图片 视频", run: () => open("assets") },
         { label: "导入本地素材", icon: Upload, run: importFile },
         { label: general ? "镜头编辑" : "全剧设定", icon: Layers, keywords: "角色 画风", run: () => settings(!general) }
@@ -2166,7 +2912,7 @@
       actions.push(
         { label: "保存漫剧草稿", icon: Save, key: "Ctrl S", run: () => save2(true) },
         { label: "打开漫剧工程", icon: FolderOpen, key: "Ctrl O", run: openStory },
-        { label: "导出静音 WebM", icon: FileVideo, keywords: "视频", run: movie },
+        { label: "导出静音 WebM", icon: FileVideo, keywords: "视频", run: () => movie2() },
         { label: "导出 SRT 字幕", icon: TextQuote, keywords: "台词", run: () => exportFile(true) },
         { label: "导出漫剧工程", icon: FileJson, keywords: "json", run: () => exportFile() }
       );
@@ -2185,24 +2931,54 @@
     useEffect(() => {
       if (!active) return;
       board.current?.children[index]?.scrollIntoView({ block: "nearest" });
-      track.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      track2.current?.children[index]?.scrollIntoView({ block: "nearest", inline: "nearest" });
     }, [active, index]);
     useEffect(() => {
-      if (!playing) return;
-      const origin = performance.now() - offset * 1e3;
-      const timer = setInterval(() => {
-        const time2 = (performance.now() - origin) / 1e3;
-        if (time2 < shot.seconds) seek(time2);
-        else if (index + 1 < shots.length) {
-          select(index + 1);
-          seek(0);
-        } else {
-          seek(shot.seconds);
-          play(false);
+      running(false);
+      if (!playing || blocked || dialog || !active) return;
+      const control = new AbortController();
+      let frame = 0;
+      async function begin() {
+        if (!muted && audible(story)) {
+          try {
+            await previewClip(story, index, offset, control.signal);
+          } catch (e) {
+            if (control.signal.aborted) return;
+            report(e);
+            play(false);
+            setPanel("sound");
+            return;
+          }
         }
-      }, 60);
-      return () => clearInterval(timer);
-    }, [playing, index, story]);
+        if (control.signal.aborted) return;
+        running(true);
+        const origin = performance.now() - offset * 1e3;
+        let last = -1;
+        function tick() {
+          const time2 = (performance.now() - origin) / 1e3;
+          if (time2 < shot.seconds) {
+            if (time2 - last >= 1 / 30) {
+              seek(time2);
+              last = time2;
+            }
+            frame = requestAnimationFrame(tick);
+          } else if (index + 1 < shots.length) {
+            running(false);
+            select(index + 1);
+            seek(0);
+          } else {
+            seek(shot.seconds);
+            play(false);
+          }
+        }
+        frame = requestAnimationFrame(tick);
+      }
+      void begin();
+      return () => {
+        control.abort();
+        cancelAnimationFrame(frame);
+      };
+    }, [playing, index, story, muted, active, blocked, dialog]);
     useEffect(() => {
       if (!active || blocked || dialog || busy) return;
       function keys2(e) {
@@ -2211,6 +2987,11 @@
         if (ctrl && key === "s") {
           e.preventDefault();
           if (!e.repeat) void save2(true);
+          return;
+        }
+        if (ctrl && e.shiftKey && key === "e") {
+          e.preventDefault();
+          if (!e.repeat) void movie2(true);
           return;
         }
         if (e.target instanceof HTMLElement && e.target.closest("input,textarea,select,[contenteditable=true]")) return;
@@ -2222,6 +3003,7 @@
         } else if (!ctrl && key === "arrowleft") go(Math.max(0, index - 1));
         else if (!ctrl && key === "arrowright") go(Math.min(shots.length - 1, index + 1));
         else if (!ctrl && key === " " && !e.repeat) togglePlay();
+        else if (!ctrl && key === "m" && !e.repeat) mute(!muted);
         else return;
         e.preventDefault();
       }
@@ -2258,7 +3040,8 @@
     } }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 16 }), "工程", /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 14 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: () => open("script"), disabled: !room }, /* @__PURE__ */ MatrUI.createElement(TextQuote, { size: 16 }), "剧本拆镜"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", onClick: (e) => {
       play(false);
       menu(e, [
-        { label: "导出静音 WebM", icon: FileVideo, run: movie },
+        { label: "导出有声 MP4", icon: FileVideo, run: () => movie2(true) },
+        { label: "导出静音 WebM", icon: FileVideo, run: () => movie2() },
         { label: "导出 SRT 字幕", icon: TextQuote, run: () => exportFile(true) },
         { label: "导出漫剧工程", icon: FileJson, run: () => exportFile() }
       ]);
@@ -2296,7 +3079,18 @@
         /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-thumb" }, !art2 ? /* @__PURE__ */ MatrUI.createElement(Image2, { size: 19 }) : art2.mode === "video" ? /* @__PURE__ */ MatrUI.createElement("video", { src: art2.url, muted: true, preload: "metadata" }) : /* @__PURE__ */ MatrUI.createElement("img", { src: art2.url, alt: "", draggable: false, loading: "lazy" }), /* @__PURE__ */ MatrUI.createElement("b", null, number(i))),
         /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-text" }, /* @__PURE__ */ MatrUI.createElement("strong", null, label(s, i)), /* @__PURE__ */ MatrUI.createElement("span", null, !art2 ? "待配画面" : art2.mode === "video" ? "视频" : "图像", " · ", s.seconds, " 秒"))
       );
-    })), /* @__PURE__ */ MatrUI.createElement("footer", null, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "分镜前移", disabled: !index, onClick: () => move(index, index - 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronUp, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "分镜后移", disabled: index === shots.length - 1, onClick: () => move(index, index + 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "复制分镜 (Ctrl+D)", disabled: !room, onClick: () => insert([{ ...shot, id: uid() }]) }, /* @__PURE__ */ MatrUI.createElement(Copy, { size: 16 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "删除分镜", disabled: shots.length === 1, onClick: remove }, /* @__PURE__ */ MatrUI.createElement(Trash2, { size: 16 })))), /* @__PURE__ */ MatrUI.createElement("section", { className: "story-preview" }, /* @__PURE__ */ MatrUI.createElement("header", null, /* @__PURE__ */ MatrUI.createElement("span", null, "镜头 ", number(index)), /* @__PURE__ */ MatrUI.createElement("strong", null, label(shot, index)), /* @__PURE__ */ MatrUI.createElement("small", { className: "push" }, source2?.file.startsWith("@") ? "内置示例" : filled + " / " + shots.length + " 镜已配画面")), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-stage" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "story-frame", style: { "--aspect": story.ratio.split(":").map(Number).reduce((a, b) => a / b) } }, /* @__PURE__ */ MatrUI.createElement(StoryFrame, { key: shot.id + shot.file, shot, source: source2, playing, offset, choose: () => open("assets") }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-transport" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", disabled: !index, title: "上一镜 (←)", onClick: () => go(index - 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "story-play", title: playing ? "暂停 (空格)" : "播放全剧 (空格)", onClick: togglePlay }, playing ? /* @__PURE__ */ MatrUI.createElement(Pause, { size: 16, fill: "currentColor" }) : /* @__PURE__ */ MatrUI.createElement(Play, { size: 15, fill: "currentColor" })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", disabled: index === shots.length - 1, title: "下一镜 (→)", onClick: () => go(index + 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("span", null, clock(current)), /* @__PURE__ */ MatrUI.createElement(
+    })), /* @__PURE__ */ MatrUI.createElement("footer", null, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "分镜前移", disabled: !index, onClick: () => move(index, index - 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronUp, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "分镜后移", disabled: index === shots.length - 1, onClick: () => move(index, index + 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "复制分镜 (Ctrl+D)", disabled: !room, onClick: () => insert([{ ...shot, id: uid() }]) }, /* @__PURE__ */ MatrUI.createElement(Copy, { size: 16 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "删除分镜", disabled: shots.length === 1, onClick: remove }, /* @__PURE__ */ MatrUI.createElement(Trash2, { size: 16 })))), /* @__PURE__ */ MatrUI.createElement("section", { className: "story-preview" }, /* @__PURE__ */ MatrUI.createElement("header", null, /* @__PURE__ */ MatrUI.createElement("span", null, "镜头 ", number(index)), /* @__PURE__ */ MatrUI.createElement("strong", null, label(shot, index)), /* @__PURE__ */ MatrUI.createElement("small", { className: "push" }, source2?.file.startsWith("@") ? "内置示例" : filled + " / " + shots.length + " 镜已配画面")), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-stage" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "story-frame", style: { "--aspect": story.ratio.split(":").map(Number).reduce((a, b) => a / b) } }, /* @__PURE__ */ MatrUI.createElement(
+      StoryFrame,
+      {
+        key: shot.id + shot.file,
+        shot,
+        source: source2,
+        playing: playing && ready,
+        offset,
+        choose: () => open("assets"),
+        previous: previous ? { source: previous, seconds: prior.seconds, blurEdges: prior.blurEdges } : void 0
+      }
+    ))), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-transport" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", disabled: !index, title: "上一镜 (←)", onClick: () => go(index - 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "story-play", title: playing ? "暂停 (空格)" : "播放全剧 (空格)", onClick: togglePlay }, playing ? /* @__PURE__ */ MatrUI.createElement(Pause, { size: 16, fill: "currentColor" }) : /* @__PURE__ */ MatrUI.createElement(Play, { size: 15, fill: "currentColor" })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", disabled: index === shots.length - 1, title: "下一镜 (→)", onClick: () => go(index + 1) }, /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("span", null, clock(current)), /* @__PURE__ */ MatrUI.createElement(
       "input",
       {
         type: "range",
@@ -2308,7 +3102,7 @@
         style: { "--pct": current / total * 100 + "%" },
         onChange: (e) => chooseTime(+e.target.value)
       }
-    ), /* @__PURE__ */ MatrUI.createElement("span", null, clock(total))), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-sequence" }, /* @__PURE__ */ MatrUI.createElement("header", null, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), "时间线 ", /* @__PURE__ */ MatrUI.createElement("small", null, "共 ", total, " 秒"), /* @__PURE__ */ MatrUI.createElement("small", { className: "push" }, "静音预览")), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-track", ref: track }, shots.map(
+    ), /* @__PURE__ */ MatrUI.createElement("span", null, clock(total))), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-sequence" }, /* @__PURE__ */ MatrUI.createElement("header", null, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), "时间线 ", /* @__PURE__ */ MatrUI.createElement("small", null, playing && !ready ? "准备声音…" : "共 " + total + " 秒"), /* @__PURE__ */ MatrUI.createElement("button", { className: "mix-count push", onClick: () => setPanel("sound") }, /* @__PURE__ */ MatrUI.createElement(SoundIcon, { size: 14 }), "配音 ", shots.filter(voiced).length, " 镜"), /* @__PURE__ */ MatrUI.createElement("button", { className: "mix-toggle", "aria-pressed": muted, title: "仅切换预览声音，不影响 MP4 导出 (M)", onClick: () => mute(!muted) }, /* @__PURE__ */ MatrUI.createElement(SoundIcon, { kind: muted ? "muted" : "speaker", size: 15 }), muted ? "已静音" : "有声预览")), /* @__PURE__ */ MatrUI.createElement("div", { className: "story-track", ref: track2 }, shots.map(
       (s, i) => /* @__PURE__ */ MatrUI.createElement(
         "button",
         {
@@ -2320,9 +3114,22 @@
         },
         /* @__PURE__ */ MatrUI.createElement("b", null, number(i)),
         /* @__PURE__ */ MatrUI.createElement("span", null, label(s, i)),
+        voiced(s) && /* @__PURE__ */ MatrUI.createElement(SoundIcon, { size: 13 }),
         /* @__PURE__ */ MatrUI.createElement("i", { style: { width: i === index ? offset / s.seconds * 100 + "%" : i < index ? "100%" : "0" } })
       )
-    )))), /* @__PURE__ */ MatrUI.createElement("aside", { className: "shot-editor" }, /* @__PURE__ */ MatrUI.createElement("header", null, /* @__PURE__ */ MatrUI.createElement("button", { "aria-pressed": !general, onClick: () => settings(false) }, "镜头编辑"), /* @__PURE__ */ MatrUI.createElement("button", { "aria-pressed": general, onClick: () => settings(true) }, "全剧设定")), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-fields", key: general ? "general" : shot.id, onFocus: () => play(false) }, general ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("label", null, "角色设定", /* @__PURE__ */ MatrUI.createElement(
+    )), story.music && /* @__PURE__ */ MatrUI.createElement("button", { className: "music-track", onClick: () => setPanel("sound"), title: "编辑背景音乐" }, /* @__PURE__ */ MatrUI.createElement("i", { style: { width: current / total * 100 + "%" } }), /* @__PURE__ */ MatrUI.createElement(SoundIcon, { kind: "music", size: 13 }), /* @__PURE__ */ MatrUI.createElement("span", null, story.music.name), /* @__PURE__ */ MatrUI.createElement("b", { className: "push" }, story.musicLevel ?? 30, "%")))), /* @__PURE__ */ MatrUI.createElement("aside", { className: "shot-editor" }, /* @__PURE__ */ MatrUI.createElement("header", null, /* @__PURE__ */ MatrUI.createElement("button", { "aria-pressed": panel === "edit", onClick: () => settings(false) }, "镜头编辑"), /* @__PURE__ */ MatrUI.createElement("button", { "aria-pressed": panel === "sound", onClick: () => setPanel("sound") }, "声音与转场"), /* @__PURE__ */ MatrUI.createElement("button", { "aria-pressed": general, onClick: () => settings(true) }, "全剧设定")), panel === "sound" ? /* @__PURE__ */ MatrUI.createElement(
+      SoundPanel,
+      {
+        key: shot.id,
+        story,
+        index,
+        edit,
+        silent: !!(dialog || blocked || playing),
+        patch: (options, key) => change({ ...story, ...options }, index, key),
+        load: loadAudio,
+        pause: () => play(false)
+      }
+    ) : /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-fields", key: general ? "general" : shot.id, onFocus: () => play(false) }, general ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("label", null, "角色设定", /* @__PURE__ */ MatrUI.createElement(
       "textarea",
       {
         maxLength: storyLimits.cast,
@@ -2340,7 +3147,14 @@
         placeholder: "画风、色调、灯光…",
         onChange: (e) => change({ ...story, style: e.target.value }, index, "style")
       }
-    )), /* @__PURE__ */ MatrUI.createElement("p", { className: "hint" }, "发送到画布时，这两段文字会加在各镜头的画面描述前。角色名与台词仅用于字幕。"), /* @__PURE__ */ MatrUI.createElement("label", null, "当前镜头提示词预览", /* @__PURE__ */ MatrUI.createElement("textarea", { readOnly: true, rows: 6, value: shotPrompt(story, shot) }))) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-pair" }, /* @__PURE__ */ MatrUI.createElement("label", null, "镜头名", /* @__PURE__ */ MatrUI.createElement("input", { value: shot.title, placeholder: "分镜 " + number(index), maxLength: storyLimits.title, onChange: (e) => edit({ title: e.target.value }, "title") })), /* @__PURE__ */ MatrUI.createElement("label", null, "时长（秒）", /* @__PURE__ */ MatrUI.createElement(Numeric, { min: 1, max: storyLimits.seconds, value: shot.seconds, label: "分镜时长", set: (seconds) => edit({ seconds }) }))), /* @__PURE__ */ MatrUI.createElement("label", null, "画面描述", /* @__PURE__ */ MatrUI.createElement("textarea", { rows: 4, value: shot.scene, placeholder: "景别、人物动作、镜头运动…", maxLength: storyLimits.scene, onChange: (e) => edit({ scene: e.target.value }, "scene") })), /* @__PURE__ */ MatrUI.createElement("label", null, "说话人", /* @__PURE__ */ MatrUI.createElement("input", { value: shot.speaker, placeholder: "可选，如角色名或旁白", maxLength: storyLimits.speaker, onChange: (e) => edit({ speaker: e.target.value }, "speaker") })), /* @__PURE__ */ MatrUI.createElement("label", null, "台词 / 字幕", /* @__PURE__ */ MatrUI.createElement("textarea", { rows: 3, value: shot.dialogue, placeholder: "输入台词，留空表示无字幕", maxLength: storyLimits.dialogue, onChange: (e) => edit({ dialogue: e.target.value }, "dialogue") })), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-material" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "flex" }, /* @__PURE__ */ MatrUI.createElement("strong", null, "镜头素材"), /* @__PURE__ */ MatrUI.createElement("span", { title: shot.file, className: "push" }, source2?.name || (shot.file ? "素材缺失" : "未选择")), shot.file && /* @__PURE__ */ MatrUI.createElement("button", { title: "移除镜头素材", className: "icon", onClick: () => edit({ file: void 0 }) }, /* @__PURE__ */ MatrUI.createElement(X, { size: 14 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-buttons" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: busy, onClick: () => open("assets") }, /* @__PURE__ */ MatrUI.createElement(Images, { size: 15 }), "选择作品"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: busy, onClick: importFile }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 15 }), busy ? "导入中…" : "本地导入"))))), /* @__PURE__ */ MatrUI.createElement("footer", null, /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-buttons" }, ["image", "video"].map((mode) => {
+    )), /* @__PURE__ */ MatrUI.createElement("p", { className: "hint" }, "发送到画布时，这两段文字会加在各镜头的画面描述前。角色名与台词用于配音和字幕。"), /* @__PURE__ */ MatrUI.createElement("label", null, "当前镜头提示词预览", /* @__PURE__ */ MatrUI.createElement("textarea", { readOnly: true, rows: 6, value: shotPrompt(story, shot) }))) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-pair" }, /* @__PURE__ */ MatrUI.createElement("label", null, "镜头名", /* @__PURE__ */ MatrUI.createElement("input", { value: shot.title, placeholder: "分镜 " + number(index), maxLength: storyLimits.title, onChange: (e) => edit({ title: e.target.value }, "title") })), /* @__PURE__ */ MatrUI.createElement("label", null, "时长（秒）", /* @__PURE__ */ MatrUI.createElement(Numeric, { min: 1, max: storyLimits.seconds, value: shot.seconds, label: "分镜时长", set: (seconds) => edit({ seconds }) }))), /* @__PURE__ */ MatrUI.createElement("label", null, "画面描述", /* @__PURE__ */ MatrUI.createElement("textarea", { rows: 4, value: shot.scene, placeholder: "景别、人物动作、镜头运动…", maxLength: storyLimits.scene, onChange: (e) => edit({ scene: e.target.value }, "scene") })), /* @__PURE__ */ MatrUI.createElement("label", null, "说话人", /* @__PURE__ */ MatrUI.createElement("input", { value: shot.speaker, placeholder: "可选，如角色名或旁白", maxLength: storyLimits.speaker, onChange: (e) => edit({ speaker: e.target.value }, "speaker") })), /* @__PURE__ */ MatrUI.createElement("label", null, "台词 / 字幕", /* @__PURE__ */ MatrUI.createElement("textarea", { rows: 3, value: shot.dialogue, placeholder: "输入台词，留空表示无字幕", maxLength: storyLimits.dialogue, onChange: (e) => edit({ dialogue: e.target.value }, "dialogue") })), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-material" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "flex" }, /* @__PURE__ */ MatrUI.createElement("strong", null, "镜头素材"), /* @__PURE__ */ MatrUI.createElement("span", { title: shot.file, className: "push" }, source2?.name || (shot.file ? "素材缺失" : "未选择")), shot.file && /* @__PURE__ */ MatrUI.createElement("button", { title: "移除镜头素材", className: "icon", onClick: () => edit({ file: void 0 }) }, /* @__PURE__ */ MatrUI.createElement(X, { size: 14 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-buttons" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: busy, onClick: () => open("assets") }, /* @__PURE__ */ MatrUI.createElement(Images, { size: 15 }), "选择作品"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: busy, onClick: importFile }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 15 }), busy ? "导入中…" : "本地导入")), source2?.mode === "image" && /* @__PURE__ */ MatrUI.createElement("label", { className: "fill-option" }, /* @__PURE__ */ MatrUI.createElement(
+      "input",
+      {
+        type: "checkbox",
+        checked: !!shot.blurEdges,
+        onChange: (e) => edit({ blurEdges: e.target.checked })
+      }
+    ), "用虚化背景填满图片留边")))), panel !== "sound" && /* @__PURE__ */ MatrUI.createElement("footer", null, /* @__PURE__ */ MatrUI.createElement("div", { className: "shot-buttons" }, ["image", "video"].map((mode) => {
       const Icon = mode === "image" ? Image2 : Film;
       return /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", key: mode, disabled: !shot.scene.trim(), onClick: () => {
         play(false);
@@ -2351,7 +3165,11 @@
         change({ ...story, shots: items }, 0);
         settings(false);
       } else insert(items);
-    }, room: empty ? storyLimits.shots : room, close: () => open(void 0) }), dialog === "assets" && /* @__PURE__ */ MatrUI.createElement(ChooseFootage, { current: shot.file, busy, apply: choose, importFile, close: () => open(void 0) }), dialog === "render" && /* @__PURE__ */ MatrUI.createElement(RenderDialog, { progress: percent, cancel: () => render.current?.abort() }));
+    }, room: empty ? storyLimits.shots : room, close: () => open(void 0) }), dialog === "assets" && /* @__PURE__ */ MatrUI.createElement(ChooseFootage, { current: shot.file, busy, apply: choose, importFile, close: () => open(void 0) }), dialog === "audio" && /* @__PURE__ */ MatrUI.createElement(Modal, { title: "导入配音或音乐", close: () => {
+      ++audioPicker.current;
+      wait(false);
+      open(void 0);
+    }, width: 420 }, /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-body" }, "请在 Windows 文件选择器中选择音频或取消。")), dialog === "render" && /* @__PURE__ */ MatrUI.createElement(RenderDialog, { mp4, progress: percent, cancel: () => render.current?.abort() }));
   }
 
   // src/web/Online.tsx
@@ -2390,8 +3208,8 @@
     if (t.state === "idle") return null;
     const progress = t.total ? Math.min(100, 100 * (t.received ?? 0) / t.total) : 0;
     const busy = ["preparing", "downloading", "verifying"].includes(t.state);
-    const text2 = t.state === "failed" ? t.error || "请重新选择文件后重试" : t.state === "done" ? (t.verified ? "SHA-256 校验通过" : "已完成文件检查") + (t.model ? " · " + kinds[t.model.kind] : "") : t.state === "paused" ? "重新选择同一文件和目录可续传" : t.state === "verifying" ? "检查文件完整性，请稍候" : [formatSize(t.received ?? 0) + (t.total ? " / " + formatSize(t.total) : ""), t.speed ? formatSize(t.speed) + "/s" : "", "关闭面板后继续下载"].filter(Boolean).join("  ·  ");
-    return /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-status " + t.state }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, /* @__PURE__ */ MatrUI.createElement("strong", { role: "status" }, t.state === "done" ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 16 }) : t.state === "failed" ? /* @__PURE__ */ MatrUI.createElement(Info, { size: 16 }) : null, labels[t.state]), /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: [t.repo, t.path].filter(Boolean).join("/") }, t.path && filename(t.path)), t.state === "downloading" && !!t.total && /* @__PURE__ */ MatrUI.createElement("b", null, progress.toFixed(1), "%"), (t.state === "preparing" || t.state === "downloading") && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cancel }, /* @__PURE__ */ MatrUI.createElement(Pause, { size: 13 }), "暂停"), t.state === "done" && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: back }, "返回本地库"), locate && (t.state === "paused" || t.state === "failed") && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: locate }, "定位文件")), busy && /* @__PURE__ */ MatrUI.createElement("progress", { max: 100, value: t.total && t.state === "downloading" ? progress : void 0, "aria-label": "模型下载进度" }), /* @__PURE__ */ MatrUI.createElement("p", { title: text2 }, text2));
+    const text3 = t.state === "failed" ? t.error || "请重新选择文件后重试" : t.state === "done" ? (t.verified ? "SHA-256 校验通过" : "已完成文件检查") + (t.model ? " · " + kinds[t.model.kind] : "") : t.state === "paused" ? "重新选择同一文件和目录可续传" : t.state === "verifying" ? "检查文件完整性，请稍候" : [formatSize(t.received ?? 0) + (t.total ? " / " + formatSize(t.total) : ""), t.speed ? formatSize(t.speed) + "/s" : "", "关闭面板后继续下载"].filter(Boolean).join("  ·  ");
+    return /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-status " + t.state }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, /* @__PURE__ */ MatrUI.createElement("strong", { role: "status" }, t.state === "done" ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 16 }) : t.state === "failed" ? /* @__PURE__ */ MatrUI.createElement(Info, { size: 16 }) : null, labels[t.state]), /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: [t.repo, t.path].filter(Boolean).join("/") }, t.path && filename(t.path)), t.state === "downloading" && !!t.total && /* @__PURE__ */ MatrUI.createElement("b", null, progress.toFixed(1), "%"), (t.state === "preparing" || t.state === "downloading") && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cancel }, /* @__PURE__ */ MatrUI.createElement(Pause, { size: 13 }), "暂停"), t.state === "done" && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: back }, "返回本地库"), locate && (t.state === "paused" || t.state === "failed") && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: locate }, "定位文件")), busy && /* @__PURE__ */ MatrUI.createElement("progress", { max: 100, value: t.total && t.state === "downloading" ? progress : void 0, "aria-label": "模型下载进度" }), /* @__PURE__ */ MatrUI.createElement("p", { title: text3 }, text3));
   }
   function Online({ preferred, back, transfer, start, cancel }) {
     const [provider, source2] = useState(() => (transfer.provider ?? read("hubProvider", "modelscope")) === "hf" ? "hf" : "modelscope");
@@ -2406,7 +3224,7 @@
     const [selected, select] = useState();
     const [kind, category] = useState(preferred === "all" ? "checkpoint" : preferred);
     const [error, warn] = useState("");
-    const [pending2, loading] = useState("");
+    const [pending2, loading2] = useState("");
     const [filter, refine] = useState("");
     const request = useRef(0);
     const scroll = useRef(null);
@@ -2415,7 +3233,7 @@
     const match = selected && transfer.repo === selected.repo && transfer.path === selected.path && transfer.provider === provider;
     const same = match && (!transfer.kind || transfer.kind === kind);
     const resume = same && transfer.state === "paused";
-    const installed = same && transfer.state === "done" && transfer.model?.origin?.revision === selected?.revision;
+    const installed2 = same && transfer.state === "done" && transfer.model?.origin?.revision === selected?.revision;
     const missingSpace = selected && directory?.free != null && selected.size - (same ? transfer.received ?? 0 : 0) > directory.free;
     const visible = listing?.files.filter((file) => file.path.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
     const installKind = busy ? transfer.kind : selected ? kind : void 0;
@@ -2452,7 +3270,7 @@
       select(void 0);
       showCredentials(false);
       warn("");
-      loading("");
+      loading2("");
     }
     function pick(file, from) {
       select(file);
@@ -2462,7 +3280,7 @@
     async function fetchList(op, value, from = provider, target) {
       const id2 = ++request.current;
       warn("");
-      loading(op === "search" ? "正在搜索模型…" : "正在读取仓库文件…");
+      loading2(op === "search" ? "正在搜索模型…" : "正在读取仓库文件…");
       select(void 0);
       open(void 0);
       refine("");
@@ -2484,7 +3302,7 @@
         if (id2 === request.current) warn(e.message);
       } finally {
         if (id2 === request.current) {
-          loading("");
+          loading2("");
           if (scroll.current) scroll.current.scrollTop = 0;
         }
       }
@@ -2582,7 +3400,7 @@
       /* @__PURE__ */ MatrUI.createElement("i", null, file === selected && /* @__PURE__ */ MatrUI.createElement(Check, { size: 11 })),
       /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name" }, filename(file.path), file.path.includes("/") && /* @__PURE__ */ MatrUI.createElement("small", null, file.path.slice(0, file.path.lastIndexOf("/")))),
       /* @__PURE__ */ MatrUI.createElement("small", null, file.size ? formatSize(file.size) : "大小未知")
-    )), !visible.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, "没有匹配的文件")), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-install" }, selected ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("strong", { title: selected.path }, filename(selected.path)), /* @__PURE__ */ MatrUI.createElement("label", null, "模型分类", /* @__PURE__ */ MatrUI.createElement("select", { value: kind, onChange: (e) => category(e.target.value) }, Object.entries(kinds).map(([k, v]) => /* @__PURE__ */ MatrUI.createElement("option", { key: k, value: k }, v)))), /* @__PURE__ */ MatrUI.createElement("small", { title: selected.sha256 || "" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), selected.sha256 ? "完成后核对 SHA-256" : "来源未提供 SHA-256"), sharded(selected.path) ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "这是分片权重，单个文件无法直接推理。") : kind === "controlnet" ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "当前工作流仅支持索引 ControlNet。") : kind === "checkpoint" && /(^|\/)(unet|transformer|diffusion_models)\//i.test(selected.path) ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "这是独立扩散模型，不能作为 SD 整合底模使用。") : null, missingSpace && /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "剩余空间可能不足，续传时会重新检查。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", onClick: () => install(selected), disabled: busy || choosing || !directory }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 15 }), installed ? "重新校验" : resume ? "继续下载" : same && transfer.state === "failed" ? "重新尝试" : "下载并安装", selected.size ? " · " + formatSize(selected.size) : "")) : /* @__PURE__ */ MatrUI.createElement("p", null, "请从左侧选择一个文件"))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Box, { size: 28 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "未找到可下载的 .safetensors 文件"), "请选择其他仓库")) : result ? /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-results" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-caption" }, /* @__PURE__ */ MatrUI.createElement("strong", { className: "hub-name" }, result.term), /* @__PURE__ */ MatrUI.createElement("span", null, result.items.length, " 个结果")), result.items.map((r) => /* @__PURE__ */ MatrUI.createElement("button", { key: r.id, className: "hub-row hub-repo", onClick: () => fetchList("files", r.id) }, /* @__PURE__ */ MatrUI.createElement("i", null, /lora/i.test(r.id) ? /* @__PURE__ */ MatrUI.createElement(Layers, { size: 18 }) : /* @__PURE__ */ MatrUI.createElement(Box, { size: 18 })), /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: r.id }, r.id, r.task && /* @__PURE__ */ MatrUI.createElement("small", null, r.task)), r.downloads != null && /* @__PURE__ */ MatrUI.createElement("small", { title: "下载次数" }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 14 }), counts.format(r.downloads)), r.likes != null && /* @__PURE__ */ MatrUI.createElement("small", { title: "喜欢" }, /* @__PURE__ */ MatrUI.createElement(Heart, { size: 14 }), counts.format(r.likes)), /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 16 }))), !result.items.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 26 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "没有找到匹配的模型"), "试试其他关键词，或切换来源后重新搜索")) : /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-intro" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 32 }), /* @__PURE__ */ MatrUI.createElement(Download, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("h3", null, "从 ", providers[provider], " 找模型"), /* @__PURE__ */ MatrUI.createElement("p", null, "选择仓库中的 .safetensors 文件，下载完成后即可在本地模型库中查看。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, suggestions2.map((s) => /* @__PURE__ */ MatrUI.createElement("button", { key: s, onClick: () => {
+    )), !visible.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, "没有匹配的文件")), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-install" }, selected ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("strong", { title: selected.path }, filename(selected.path)), /* @__PURE__ */ MatrUI.createElement("label", null, "模型分类", /* @__PURE__ */ MatrUI.createElement("select", { value: kind, onChange: (e) => category(e.target.value) }, Object.entries(kinds).map(([k, v]) => /* @__PURE__ */ MatrUI.createElement("option", { key: k, value: k }, v)))), /* @__PURE__ */ MatrUI.createElement("small", { title: selected.sha256 || "" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), selected.sha256 ? "完成后核对 SHA-256" : "来源未提供 SHA-256"), sharded(selected.path) ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "这是分片权重，单个文件无法直接推理。") : kind === "controlnet" ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "当前工作流仅支持索引 ControlNet。") : kind === "checkpoint" && /(^|\/)(unet|transformer|diffusion_models)\//i.test(selected.path) ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "这是独立扩散模型，不能作为 SD 整合底模使用。") : null, missingSpace && /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "剩余空间可能不足，续传时会重新检查。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", onClick: () => install(selected), disabled: busy || choosing || !directory }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 15 }), installed2 ? "重新校验" : resume ? "继续下载" : same && transfer.state === "failed" ? "重新尝试" : "下载并安装", selected.size ? " · " + formatSize(selected.size) : "")) : /* @__PURE__ */ MatrUI.createElement("p", null, "请从左侧选择一个文件"))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Box, { size: 28 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "未找到可下载的 .safetensors 文件"), "请选择其他仓库")) : result ? /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-results" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-caption" }, /* @__PURE__ */ MatrUI.createElement("strong", { className: "hub-name" }, result.term), /* @__PURE__ */ MatrUI.createElement("span", null, result.items.length, " 个结果")), result.items.map((r) => /* @__PURE__ */ MatrUI.createElement("button", { key: r.id, className: "hub-row hub-repo", onClick: () => fetchList("files", r.id) }, /* @__PURE__ */ MatrUI.createElement("i", null, /lora/i.test(r.id) ? /* @__PURE__ */ MatrUI.createElement(Layers, { size: 18 }) : /* @__PURE__ */ MatrUI.createElement(Box, { size: 18 })), /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: r.id }, r.id, r.task && /* @__PURE__ */ MatrUI.createElement("small", null, r.task)), r.downloads != null && /* @__PURE__ */ MatrUI.createElement("small", { title: "下载次数" }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 14 }), counts.format(r.downloads)), r.likes != null && /* @__PURE__ */ MatrUI.createElement("small", { title: "喜欢" }, /* @__PURE__ */ MatrUI.createElement(Heart, { size: 14 }), counts.format(r.likes)), /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 16 }))), !result.items.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 26 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "没有找到匹配的模型"), "试试其他关键词，或切换来源后重新搜索")) : /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-intro" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 32 }), /* @__PURE__ */ MatrUI.createElement(Download, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("h3", null, "从 ", providers[provider], " 找模型"), /* @__PURE__ */ MatrUI.createElement("p", null, "选择仓库中的 .safetensors 文件，下载完成后即可在本地模型库中查看。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, suggestions2.map((s) => /* @__PURE__ */ MatrUI.createElement("button", { key: s, onClick: () => {
       query(s);
       submit(s);
     } }, s))))), (transfer.state !== "done" || match) && /* @__PURE__ */ MatrUI.createElement(Status, { transfer, back, cancel, locate: canLocate ? locate : void 0 }), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-destination" }, /* @__PURE__ */ MatrUI.createElement(HardDrive, { size: 16 }), "安装目录", /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: folderError || installPath }, folderError || installPath || "正在读取…"), directory?.free != null && /* @__PURE__ */ MatrUI.createElement("small", null, "可用 ", formatSize(directory.free)), /* @__PURE__ */ MatrUI.createElement("button", { className: "hub-link", disabled: busy || choosing, onClick: () => getFolder("choose") }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 15 }), "更改目录")));
@@ -2609,8 +3427,8 @@
       if (kind !== "all" && kind !== m.kind || onlyStars && !favorites.has(m.id)) return false;
       if (family && m.family !== family || format && extension(m) !== format) return false;
       if (!terms.length) return true;
-      const text2 = [m.name, m.family, m.filename, m.relativePath, m.origin?.repo, m.origin?.path, kinds[m.kind], source(m)].join(" ").toLowerCase();
-      return terms.every((word) => text2.includes(word));
+      const text3 = [m.name, m.family, m.filename, m.relativePath, m.origin?.repo, m.origin?.path, kinds[m.kind], source(m)].join(" ").toLowerCase();
+      return terms.every((word) => text3.includes(word));
     });
     if (order === "star") filtered.sort((a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)));
     if (order === "name") filtered.sort((a, b) => names.compare(a.name, b.name));
@@ -3219,18 +4037,18 @@
   }
   function filterResults({ entries, tiles, byFile }, view, query, filter, starred) {
     const gallery = view === "gallery";
-    const words2 = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const words3 = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
     function matches(...fields) {
-      if (!words2.length) return true;
-      const text2 = fields.join(" ").toLowerCase();
-      return words2.every((word) => text2.includes(word));
+      if (!words3.length) return true;
+      const text3 = fields.join(" ").toLowerCase();
+      return words3.every((word) => text3.includes(word));
     }
     const history = gallery ? [] : entries.filter(({ job, search }) => (filter === "all" || filter === job.status) && matches(search, job.files?.join(" "), job.error, statusText[job.status]));
     const historyItems = history.flatMap(({ job }) => job.files?.flatMap((file) => byFile.get(file) ?? []) ?? []);
     const fallback = samples2.filter((s) => !tiles.length || filter === "starred" && starred[s.mode]);
     const visible = gallery ? tiles.concat(fallback).filter((tile) => (filter === "starred" ? starred[keyOf(tile)] : filter === "all" || filter === tile.mode) && matches(tile.title, tile.product?.file, tile.entry?.search)) : [];
-    const noFavorites = gallery && filter === "starred" && !words2.length && !visible.length;
-    return { history, items: gallery ? visible : historyItems, narrowed: !!words2.length || filter !== "all", noFavorites };
+    const noFavorites = gallery && filter === "starred" && !words3.length && !visible.length;
+    return { history, items: gallery ? visible : historyItems, narrowed: !!words3.length || filter !== "all", noFavorites };
   }
   function sameModeResults(mode, product, products, jobs, models) {
     if (!product) return { items: samples2.filter((item) => item.mode === mode), start: 0 };
@@ -3330,7 +4148,7 @@
     const src = product?.url ?? media[mode];
     const sampler = entry?.sampler;
     const favorite = !!starred[file];
-    function step(by) {
+    function step2(by) {
       if (index + by < 0 || index + by >= items.length) return;
       unavailable2(false);
       zoom(false);
@@ -3346,12 +4164,12 @@
         }
         if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
         e.preventDefault();
-        step(e.key === "ArrowLeft" ? -1 : 1);
+        step2(e.key === "ArrowLeft" ? -1 : 1);
       }
       window.addEventListener("keydown", keys2);
       return () => window.removeEventListener("keydown", keys2);
     }, [index, items, broken]);
-    return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "作品预览", width: 1070, icon: mode === "image" ? Image2 : Film, close, extra: /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("span", { className: "result-name", title: product?.file, "aria-live": "polite" }, title, !product && " · 示例"), items.length > 1 && /* @__PURE__ */ MatrUI.createElement("div", { className: "result-step" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "上一件 (←)", disabled: !index, onClick: () => step(-1) }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 18 })), /* @__PURE__ */ MatrUI.createElement("span", null, index + 1, " / ", items.length), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "下一件 (→)", disabled: index === items.length - 1, onClick: () => step(1) }, /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 18 }))), mode === "image" && !broken && /* @__PURE__ */ MatrUI.createElement(
+    return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "作品预览", width: 1070, icon: mode === "image" ? Image2 : Film, close, extra: /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("span", { className: "result-name", title: product?.file, "aria-live": "polite" }, title, !product && " · 示例"), items.length > 1 && /* @__PURE__ */ MatrUI.createElement("div", { className: "result-step" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "上一件 (←)", disabled: !index, onClick: () => step2(-1) }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 18 })), /* @__PURE__ */ MatrUI.createElement("span", null, index + 1, " / ", items.length), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "下一件 (→)", disabled: index === items.length - 1, onClick: () => step2(1) }, /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 18 }))), mode === "image" && !broken && /* @__PURE__ */ MatrUI.createElement(
       "button",
       {
         className: "icon result-zoom",
@@ -3376,7 +4194,7 @@
     const { products = [], models, starred } = useStudio();
     const [query, search] = useState("");
     const [filter, select] = useState("all");
-    const [limit, setLimit] = useState(18);
+    const [limit2, setLimit] = useState(18);
     const [selection2, preview] = useState();
     const list = useRef(null);
     const previous = useRef();
@@ -3432,7 +4250,7 @@
       reset();
       search("");
       select("all");
-    } }, "清除筛选")) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement(History, { size: 30 }), /* @__PURE__ */ MatrUI.createElement("strong", null, running ? "任务正在运行" : "暂无任务记录"), "任务结束后，可在这里查看作品或恢复工作流。")), gallery ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "result-grid" + (!products.length && items.length === 2 ? " result-samples" : "") }, items.slice(0, limit).map((tile) => /* @__PURE__ */ MatrUI.createElement(ResultTile, { key: keyOf(tile), tile, preview: () => browse(items, tile) }))), total > limit && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn result-more", onClick: () => setLimit(limit + 18) }, "查看更多 · 还有 ", total - limit, " 件")) : history.map((entry) => /* @__PURE__ */ MatrUI.createElement(
+    } }, "清除筛选")) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement(History, { size: 30 }), /* @__PURE__ */ MatrUI.createElement("strong", null, running ? "任务正在运行" : "暂无任务记录"), "任务结束后，可在这里查看作品或恢复工作流。")), gallery ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "result-grid" + (!products.length && items.length === 2 ? " result-samples" : "") }, items.slice(0, limit2).map((tile) => /* @__PURE__ */ MatrUI.createElement(ResultTile, { key: keyOf(tile), tile, preview: () => browse(items, tile) }))), total > limit2 && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn result-more", onClick: () => setLimit(limit2 + 18) }, "查看更多 · 还有 ", total - limit2, " 件")) : history.map((entry) => /* @__PURE__ */ MatrUI.createElement(
       HistoryRow,
       {
         key: entry.job.id,
@@ -3639,7 +4457,7 @@
     const [choices, select] = useState({});
     const [error, warn] = useState("");
     const [paused, pause] = useState(false);
-    const [current, step] = useState();
+    const [current, step2] = useState();
     const embedded = mode === "image" && !imageSplit(base, options);
     const t = downloads.transfer;
     const locked = busy || running || downloading(t);
@@ -3704,7 +4522,7 @@
         const kinds2 = remote.map((row) => row.role);
         const plan = await native("componentPlan", { family, provider, kinds: kinds2, token: token.trim() });
         for (const [index, item] of plan.items.entries()) {
-          step({ item, index: index + 1, count: plan.items.length });
+          step2({ item, index: index + 1, count: plan.items.length });
           const { repo, path, kind } = item;
           const result = await downloads.start({ provider, repo, path, kind, token: token.trim() });
           if (result?.state === "paused") {
@@ -3719,7 +4537,7 @@
       } catch (e) {
         warn(e.message);
       } finally {
-        step(void 0);
+        step2(void 0);
         onBusy(false);
       }
     }
@@ -3778,16 +4596,16 @@
     const failed = state === "failed";
     const paused = state === "paused";
     const current = !active && !failed && !paused && setup.managed;
-    const installed = !active && !failed && !paused && (current || setup.installed || state === "done");
+    const installed2 = !active && !failed && !paused && (current || setup.installed || state === "done");
     const progress = Number.isFinite(setup.progress) ? Math.min(100, Math.max(0, setup.progress)) : void 0;
     const blocking = setup.ready === false && !active && !current;
     const detail = setup.error || setup.message || (blocking ? "请检查显卡、驱动和安装目录后重试。" : "");
-    const action = installed ? "切换到此环境" : paused ? "继续安装" : failed ? "重新安装" : "一键安装推理环境";
-    const ActionIcon = installed || paused ? Play : failed ? RotateCcw : Download;
+    const action = installed2 ? "切换到此环境" : paused ? "继续安装" : failed ? "重新安装" : "一键安装推理环境";
+    const ActionIcon = installed2 || paused ? Play : failed ? RotateCcw : Download;
     const disk = [
-      bytes != null && !installed && (!active || state === "downloading") ? (active || paused ? formatSize(received ?? 0) + " / " : "安装包 ") + formatSize(bytes) : "",
-      required != null && !installed && !active ? "需要 " + formatSize(required) : "",
-      free != null && !installed && !active ? "可用 " + formatSize(free) : ""
+      bytes != null && !installed2 && (!active || state === "downloading") ? (active || paused ? formatSize(received ?? 0) + " / " : "安装包 ") + formatSize(bytes) : "",
+      required != null && !installed2 && !active ? "需要 " + formatSize(required) : "",
+      free != null && !installed2 && !active ? "可用 " + formatSize(free) : ""
     ].filter(Boolean).join("  ·  ");
     return /* @__PURE__ */ MatrUI.createElement("section", { className: "env-setup", "data-state": state, "aria-label": "独立推理环境" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "env-row" }, /* @__PURE__ */ MatrUI.createElement("h3", { title: setup.package }, /* @__PURE__ */ MatrUI.createElement(Box, { size: 16 }), "ComfyUI 官方便携版", version ? " " + version : "", " · NVIDIA"), current ? /* @__PURE__ */ MatrUI.createElement("span", { className: "env-installed push" }, /* @__PURE__ */ MatrUI.createElement(Check, { size: 14 }), "已安装 · 使用中") : active ? state === "downloading" && /* @__PURE__ */ MatrUI.createElement("button", { type: "button", className: "btn push", onClick: pause }, /* @__PURE__ */ MatrUI.createElement(Pause, { size: 14 }), "暂停") : /* @__PURE__ */ MatrUI.createElement("button", { type: "button", className: "btn primary push env-start", disabled: busy || blocking, onClick: start }, /* @__PURE__ */ MatrUI.createElement(ActionIcon, { size: 14 }), action)), active || paused ? /* @__PURE__ */ MatrUI.createElement("div", { className: "env-activity" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "env-row" }, /* @__PURE__ */ MatrUI.createElement("strong", { role: "status" }, stages[state]), disk && /* @__PURE__ */ MatrUI.createElement("span", null, disk), progress != null && /* @__PURE__ */ MatrUI.createElement("b", { className: "push" }, Math.floor(progress), "%")), /* @__PURE__ */ MatrUI.createElement("progress", { "aria-label": "推理环境安装进度", max: 100, value: progress }), /* @__PURE__ */ MatrUI.createElement("p", null, paused ? "保留了下载进度，继续安装时请使用原目录。" : "关闭设置窗口后会继续安装，请保持客户端运行。")) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("p", null, "自带独立的 Python 和 CUDA 版 PyTorch，无需预装，不修改系统环境。"), disk && /* @__PURE__ */ MatrUI.createElement("p", { className: "env-space" }, disk)), /* @__PURE__ */ MatrUI.createElement("div", { className: "env-row env-location" }, /* @__PURE__ */ MatrUI.createElement("span", null, "安装目录"), /* @__PURE__ */ MatrUI.createElement("code", { title: path }, path || "正在读取…"), !active && /* @__PURE__ */ MatrUI.createElement("button", { type: "button", disabled: busy, className: "env-choose", onClick: choose }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 14 }), "更改目录")), detail && /* @__PURE__ */ MatrUI.createElement("div", { className: "env-detail" + (failed || blocking ? " warn" : ""), role: failed ? "alert" : "status" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), /* @__PURE__ */ MatrUI.createElement("span", null, detail)));
   }
@@ -3955,7 +4773,7 @@
     const [drafts, draft] = useState(() => read("drafts", {}));
     const [jobs, history] = useState(() => read("jobs", []));
     const [task, job] = useState();
-    const [progress, step] = useState(0);
+    const [progress, step2] = useState(0);
     const toastTimer = useRef(0);
     const stacks = useRef({ image: editHistory(), video: editHistory() });
     const stack = stacks.current[mode];
@@ -4055,7 +4873,7 @@
       const s = await native("localStatus");
       retained(s.loaded);
       stage(s.phase);
-      step(s.progress);
+      step2(s.progress);
     }
     useEffect(() => {
       detect().catch(report);
@@ -4354,7 +5172,7 @@
         return;
       }
       job(start);
-      step(1);
+      step2(1);
       stage("检查模型和显卡");
       try {
         const response = await native("localRun", {
@@ -4376,7 +5194,7 @@
         toast(error);
       } finally {
         job(void 0);
-        step(0);
+        step2(0);
         stage("");
         void refreshStatus().catch(report);
       }
@@ -4659,7 +5477,9 @@
       ["切换预览作品", "← / →"],
       ["打开漫剧工作台", "Ctrl + 3"],
       ["切换分镜 / 播放", "← → / 空格"],
-      ["帮助与快捷键", "?"]
+      ["帮助与快捷键", "?"],
+      ["切换漫剧预览静音", "M"],
+      ["导出有声 MP4", "Ctrl + Shift + E"]
     ].map(([a, b]) => /* @__PURE__ */ MatrUI.createElement("p", { key: a }, a, /* @__PURE__ */ MatrUI.createElement("kbd", { className: "push" }, b)))))));
   }
   createRoot(document.getElementById("root")).render(/* @__PURE__ */ MatrUI.createElement(ReactFlowProvider, null, /* @__PURE__ */ MatrUI.createElement(StudioApp, null)));

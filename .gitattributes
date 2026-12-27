@@ -1,6 +1,8 @@
 * text=auto eol=lf
 *.woff2 binary
 *.webm binary
+*.mp4 binary
+*.wav binary
 *.png binary
 ui/app.js linguist-generated=true
 ui/app.css linguist-generated=true

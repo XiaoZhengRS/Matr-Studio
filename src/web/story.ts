@@ -1,10 +1,19 @@
 import { activeBranch, uid, type Flow, type Mode } from './workflows'
 
+export type AudioFile={file:string;name:string}
+export type Role={speaker:string;voice:string;rate:number}
+export const soundtrack:AudioFile={file:'@tide',name:'海风来信 · 钢琴与弦乐'}
+export const transitions={cut:'直接切换',dissolve:'叠化',fade:'淡黑',wipe:'擦除',slide:'推入'} as const
+export type Transition=keyof typeof transitions
 export type Shot={
   id:string; title:string; scene:string; dialogue:string; speaker:string; seconds:number; file?:string
+  recording?:AudioFile; muted?:boolean; volume?:number
+  blurEdges?:boolean
+  transition?:Transition; transitionMs?:number
 }
 export type Story={
   name:string; ratio:'16:9'|'9:16'|'1:1'; cast:string; style:string; shots:Shot[]
+  roles?:Role[]; music?:AudioFile; musicLevel?:number; ducking?:boolean; loopMusic?:boolean
 }
 export const storyLimits={
   name:60,title:60,cast:2000,style:1000,scene:4000,speaker:40,dialogue:1000,shots:120,seconds:120
@@ -19,16 +28,18 @@ export function blankStory():Story{
 export function sampleStory():Story{
   return {
     name:'海风来信',ratio:'16:9',
+    music:soundtrack,musicLevel:35,
+    roles:[{speaker:'阿澄',voice:'',rate:0.92},{speaker:'小时候的阿澄',voice:'',rate:1.08}],
     cast:'阿澄，24 岁，齐下巴的黑短发，红色防风衣，白色有线耳机',
     style:'手绘动画，盛夏的蓝绿色海岸，明亮的云影，细腻的逆光',
     shots:[
       {id:uid(),title:'晴空下的来信',file:'@sea',seconds:4,speaker:'阿澄',
         scene:'海岸全景，晴空下白云舒展，细浪把阳光推向岸边，空镜',
         dialogue:'海风送来了十年前的信。'},
-      {id:uid(),title:'风中回眸',file:'@coast',seconds:5,speaker:'小时候的阿澄',
+      {id:uid(),title:'风中回眸',file:'@coast',seconds:5,speaker:'小时候的阿澄',transition:'dissolve',transitionMs:600,blurEdges:true,
         scene:'半身近景，红衣的阿澄在海边回眸，风吹起黑短发，耳机线轻晃',
         dialogue:'长大以后，你还会回来看海吗？'},
-      {id:uid(),title:'纸船捎去回信',file:'@letter',seconds:4,speaker:'阿澄',
+      {id:uid(),title:'纸船捎去回信',file:'@letter',seconds:4,speaker:'阿澄',transition:'wipe',transitionMs:500,
         scene:'背影中景，阿澄的红色衣角迎风扬起，一只白纸船从她手中飞向远处的灯塔',
         dialogue:'我把“会呀”折成了一只纸船。'}
     ]
@@ -51,6 +62,40 @@ function duration(value:unknown,label:string):number{
   if(typeof value!=='number'||!Number.isInteger(value)||value<1||value>storyLimits.seconds)
     throw Error(label+'时长应为 1 至 '+storyLimits.seconds+' 的整数秒')
   return value
+}
+function bounded(value:unknown,min:number,max:number,label:string):number{
+  if(typeof value!=='number'||!Number.isFinite(value)||value<min||value>max)
+    throw Error(label+'应在 '+min+' 至 '+max+' 之间')
+  return value
+}
+function flag(value:unknown,label:string){
+  if(typeof value!=='boolean')throw Error(label+'格式错误')
+  return value
+}
+function audioFile(value:unknown,label:string,theme=false):AudioFile{
+  if(!record(value)||typeof value.file!=='string')throw Error(label+'无效')
+  if(theme&&value.file===soundtrack.file)return soundtrack
+  if(!/^matr_audio_[a-f0-9]{32}\.(wav|mp3|m4a|ogg|flac)$/.test(value.file))throw Error(label+'文件名无效')
+  return {file:value.file,name:text(value.name,255,label+'名称')}
+}
+function soundSettings(raw:Record<string,unknown>){
+  const extra:Partial<Story>={}
+  if(raw.music!==undefined)extra.music=audioFile(raw.music,'背景音乐',true)
+  if(raw.musicLevel!==undefined)extra.musicLevel=bounded(raw.musicLevel,0,100,'音乐音量')
+  if(raw.ducking!==undefined)extra.ducking=flag(raw.ducking,'自动压低')
+  if(raw.loopMusic!==undefined)extra.loopMusic=flag(raw.loopMusic,'循环播放')
+  if(raw.roles!==undefined){
+    if(!Array.isArray(raw.roles)||raw.roles.length>storyLimits.shots)throw Error('角色音色列表无效')
+    const names=new Set<string>()
+    extra.roles=raw.roles.map(r=>{
+      if(!record(r))throw Error('角色音色无效')
+      const speaker=text(r.speaker,storyLimits.speaker,'角色名').trim()
+      if(names.has(speaker))throw Error('角色音色重复')
+      names.add(speaker)
+      return {speaker,voice:text(r.voice,512,'音色'),rate:bounded(r.rate,0.6,1.6,'语速')}
+    })
+  }
+  return extra
 }
 function content(value:Record<string,unknown>,label:string){
   return {
@@ -77,12 +122,22 @@ export function readStory(raw:unknown):Story{
     name:text(name,storyLimits.name,'漫剧名'),ratio,
     cast:text(cast,storyLimits.cast,'角色设定'),
     style:text(style,storyLimits.style,'画风'),
+    ...soundSettings(raw.story),
     shots:Array.from(shots,(shot:unknown,i):Shot=>{
       const label='第 '+(i+1)+' 镜的'
       if(!record(shot)||typeof shot.id!=='string'||!/^[A-Za-z0-9_-]{1,64}$/.test(shot.id)||ids.has(shot.id))
         throw Error(label+'编号无效或重复')
       ids.add(shot.id)
       const result:Shot={id:shot.id,title:text(shot.title,storyLimits.title,label+'标题'),...content(shot,label)}
+      if(shot.recording!==undefined)result.recording=audioFile(shot.recording,label+'配音')
+      if(shot.volume!==undefined)result.volume=bounded(shot.volume,0,100,label+'音量')
+      if(shot.muted!==undefined)result.muted=flag(shot.muted,label+'静音')
+      if(shot.blurEdges!==undefined)result.blurEdges=flag(shot.blurEdges,label+'图片填边')
+      if(shot.transition!==undefined){
+        if(typeof shot.transition!=='string'||!Object.hasOwn(transitions,shot.transition))throw Error(label+'转场无效')
+        result.transition=shot.transition as Transition
+      }
+      if(shot.transitionMs!==undefined)result.transitionMs=bounded(shot.transitionMs,100,1000,label+'转场时长')
       if(shot.file!==undefined){
         if(!mediaFile(shot.file))throw Error(label+'素材名称无效，请使用作品库中的文件名')
         result.file=shot.file

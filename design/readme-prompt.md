@@ -1,4 +1,4 @@
-# Matr Studio 首页插画
+# Matr Studio 首页素材
 
 由内置 ImageGen 生成，用于 [README](../README.md) 顶部的 [横幅](matr-studio.png)。客户端界面图取自 WebView2 实际运行画面。
 
@@ -19,3 +19,9 @@ Use case: illustration-story
 Asset type: original full-bleed 16:9 landscape keyframe for a short animated storyboard named Letter from the Sea
 Draw one cinematic hand-painted anime film still that could be the next shot in the reference illustration. Same original adult woman with a short black bob, red hooded windbreaker, summer breeze. We see her from behind in a medium-wide shot in the left third on a grassy headland, she is looking at a little white folded paper boat carried through the air from her open hand toward a distant white lighthouse with a red cap. Wide turquoise expanse of glittering ocean, beautiful cumulus clouds tinged with late golden sunlight, a pair of distant white gulls. The wind gust lifts her dark hair and red jacket. Include exquisite glints on the water, clean cel animation contours and rich painted gradients, delicately detailed foreground grasses in warm ochre. Quiet, hopeful last frame of an original coastal story. Keep the paper boat and silhouette toward the middle, leave bottom 15% relatively simple for captions that will be added later. Entire frame is a single coherent landscape, no comic panels, no wordmark, no title or lettering, no border, no watermarks, no UI.
 ```
+
+## 《海风来信》原声
+
+[有声样片](../examples/sea-letter.mp4) 由漫剧工作台直接导出。示例使用 Windows 离线音色 Huihui 和 Yaoyao，语速分别为 0.92 和 1.08 倍。工程使用自动匹配，其他电脑上的音色会随语音包变化。
+
+[内置配乐](../src/assets/tide.wav) 由 Sound 生成。13 秒器乐片段以轻柔的钢琴开场，弦乐在两个角色的对白之间进入，结尾自然渐弱。打包前调整了增益，并转换为 24 kHz 双声道 PCM。示例工程的配乐音量为 35%，开启对白避让。

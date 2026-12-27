@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod assets;
+mod audio;
 mod catalog;
 mod cloud;
 mod components;
@@ -15,6 +16,7 @@ mod provision;
 mod real_tests;
 mod render;
 mod runtime;
+mod speech;
 mod storage;
 mod story;
 mod unpack;
@@ -106,6 +108,9 @@ fn dispatch(action: &str, payload: Value) -> Result<Value, String> {
         }
         "exportSample" => storage::export_sample(payload == "video").map(Value::Bool),
         "openStory" => story::open(),
+        "voices" => speech::voices(),
+        "importAudio" => audio::import(&payload),
+        "synthesize" => speech::synthesize(&payload),
         "render" => render::handle(&payload),
         "exportStory" => story::export(&payload).map(Value::Bool),
         "exportSubtitles" => story::export_subtitles(&payload).map(Value::Bool),

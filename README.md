@@ -14,16 +14,16 @@
 
 </div>
 
-Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。选中一个镜头，就能改台词、换画面、调时长，再把整部短片导出。
+Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。为角色选好声音，配上音乐和转场，就能导出带字幕和双声道音轨的 MP4。
 
 > [!IMPORTANT]
 > **漫剧工作台、快捷操作和新版作品库已在当前源码中提供。** [公开安装包 v0.4.0](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.4.0-x64-setup.exe) 提供生图、生视频及模型管理。体验本页的新功能，请按[源码运行说明](#从源码运行)启动。
 
-[![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧编辑角色和台词](design/story-workspace.png)](design/story-workspace.png)
+[![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧调整角色配音、配乐与转场](design/story-workspace.png)](design/story-workspace.png)
 
 <p align="center">
-  <strong>《海风来信》</strong>　3 个镜头 · 13 秒 · 1280 × 720<br>
-  <a href="examples/sea-letter.webm">观看静音样片</a>　·　<a href="examples/sea-letter.matr-story.json">查看分镜工程</a>　·　<a href="examples/sea-letter.srt">查看 SRT 字幕</a>
+  <strong>《海风来信》</strong>　3 个镜头 · 13 秒 · 1280 × 720 · 24 fps<br>
+  <a href="examples/sea-letter.mp4"><strong>▶ 有声 MP4</strong></a>　·　<a href="examples/sea-letter.webm">静音 WebM</a>　·　<a href="examples/sea-letter.matr-story.json">分镜工程</a>　·　<a href="examples/sea-letter.srt">SRT 字幕</a>
 </p>
 
 ## 快速开始
@@ -56,11 +56,22 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 
 试试在《海风来信》里按 `Ctrl+F`，输入 `阿澄 还会`，按回车就能跳到第二镜。按 `Ctrl+K` 可直接复制分镜、换素材或导出。[漫剧操作与工程迁移 →](design/guide.md#漫剧工作台)
 
+### 让角色开口说话
+
+打开右侧 **声音与转场**，选中第二镜，点击 **试听台词**。示例中的成年阿澄和小时候的阿澄分别使用两种 Windows 中文音色，钢琴与弦乐在对白时自动降低音量。
+
+- **角色配音**　同名角色共享音色与语速。可以改用自己的录音，试听后按配音长度一键延长镜头。离线合成使用本机已安装的 Windows 语音包。
+- **背景音乐**　选用内置原创配乐，或导入 WAV、MP3、M4A、OGG、FLAC。配乐支持循环和对白避让。按 `M` 只切换预览静音。
+- **镜头衔接**　直切、叠化、淡黑、擦除和推入可逐镜设置，也可统一应用。图片比例不合时，可在「镜头编辑」勾选虚化填边。
+
+按 `Ctrl+Shift+E` 导出有声 MP4。视频素材本身的声音不参与混音。编码使用 WebView2 的 WebCodecs，无需另装 FFmpeg。两种视频格式均支持横屏 1280 × 720、竖屏 720 × 1280 和方形 960 × 960，单文件上限 2 GiB。
+
 | 导出 | 用途 |
 | --- | --- |
-| **静音 WebM** | 将图片和视频按时间线合成，字幕直接写入画面。横屏 1280 × 720、竖屏 720 × 1280、方形 960 × 960。按实际时长录制，请保持窗口可见，单文件上限 2 GiB。 |
+| **有声 MP4** | 逐帧合成 H.264 画面、转场和字幕，混入配音与背景音乐，输出 48 kHz AAC 双声道。需有可用的音轨。 |
+| **静音 WebM** | 按实际时长录制画面、转场和字幕。请保持窗口可见。 |
 | **SRT 字幕** | 按镜头起止时间生成 UTF-8 字幕。无台词的镜头保留时长，方便后期配音。 |
-| **漫剧工程** | 保存为 `.matr-story.json`，包含角色、画风、分镜和素材引用。迁移到另一台电脑时，请一并带上自有素材。 |
+| **漫剧工程** | 保存为 `.matr-story.json`，包含分镜、音色、混音、转场设置及素材引用。迁移到另一台电脑时，请一并带上图片、视频与音频文件。 |
 
 ## 图像与视频
 

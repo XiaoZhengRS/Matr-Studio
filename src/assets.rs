@@ -1,5 +1,5 @@
 //! Serve the embedded UI and validated outputs on the private WebView origin.
-use crate::outputs;
+use crate::{audio, outputs};
 use std::{
     borrow::Cow,
     io::{Read, Seek, SeekFrom},
@@ -27,13 +27,14 @@ fn asset(path: &str) -> Option<Asset> {
         "/coast.png" => ("image/png", include_bytes!("assets/coast.png")),
         "/letter.png" => ("image/png", include_bytes!("assets/letter.png")),
         "/sea.webm" => ("video/webm", include_bytes!("assets/sea.webm")),
+        "/tide.wav" => ("audio/wav", include_bytes!("assets/tide.wav")),
         _ => return None,
     })
 }
 
 type Reply = Response<Cow<'static, [u8]>>;
-const VIDEO_CHUNK: u64 = 4 * 1024 * 1024;
-const MAX_IMAGE: u64 = 64 * 1024 * 1024;
+const MEDIA_CHUNK: u64 = 4 * 1024 * 1024;
+const MAX_BODY: u64 = 64 * 1024 * 1024;
 
 fn error(status: u16) -> Reply {
     Response::builder()
@@ -75,11 +76,12 @@ fn media(
         return error(404);
     }
     let video = mime.starts_with("video/");
+    let seekable = video || mime.starts_with("audio/");
     let mut response = Response::builder()
         .header(header::CACHE_CONTROL, "no-store")
         .header(header::CONTENT_TYPE, mime)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
-    if video {
+    if seekable {
         response = response.header(header::ACCEPT_RANGES, "bytes");
     }
     if req.method() == Method::HEAD {
@@ -88,10 +90,10 @@ fn media(
             .body(Cow::Borrowed(&[][..]))
             .unwrap();
     }
-    if !video && len > MAX_IMAGE {
+    if !video && len > MAX_BODY {
         return error(413);
     }
-    let range = req.headers().get(header::RANGE).filter(|_| video);
+    let range = req.headers().get(header::RANGE).filter(|_| seekable);
     let (first, mut last) = match range {
         Some(value) => match value.to_str().ok().and_then(|s| bounds(s, len)) {
             Some(bounds) => bounds,
@@ -105,8 +107,9 @@ fn media(
         },
         None => (0, len - 1),
     };
-    if video && (range.is_some() || len > VIDEO_CHUNK) {
-        last = last.min(first.saturating_add(VIDEO_CHUNK - 1));
+    // Web Audio needs the full file for decodeAudioData on a normal fetch.
+    if range.is_some() || (video && len > MEDIA_CHUNK) {
+        last = last.min(first.saturating_add(MEDIA_CHUNK - 1));
         response = response
             .status(206)
             .header(header::CONTENT_RANGE, format!("bytes {first}-{last}/{len}"));
@@ -126,14 +129,18 @@ pub fn serve(req: Request<Vec<u8>>) -> Reply {
         return error(405);
     }
     let path = req.uri().path();
-    if let Some(name) = path.strip_prefix("/outputs/") {
-        let Ok(mut output) = outputs::open(name) else {
-            return error(404);
-        };
-        return media(&req, output.mime, output.len, |first, count| {
-            output.file.seek(SeekFrom::Start(first)).ok()?;
+    let local = if let Some(name) = path.strip_prefix("/outputs/") {
+        outputs::open(name).ok().map(|m| (m.file, m.mime, m.len))
+    } else if let Some(name) = path.strip_prefix("/audio/") {
+        audio::open(name).ok()
+    } else {
+        None
+    };
+    if let Some((mut file, mime, len)) = local {
+        return media(&req, mime, len, |first, count| {
+            file.seek(SeekFrom::Start(first)).ok()?;
             let mut buf = vec![0; count as usize];
-            output.file.read_exact(&mut buf).ok()?;
+            file.read_exact(&mut buf).ok()?;
             Some(Cow::Owned(buf))
         });
     }
@@ -188,7 +195,7 @@ mod tests {
             .unwrap();
         let reply = media(&req, "video/mp4", u64::from(u32::MAX), |first, count| {
             assert_eq!(first, 123);
-            assert_eq!(count, VIDEO_CHUNK);
+            assert_eq!(count, MEDIA_CHUNK);
             Some(Cow::Owned(vec![0; count as usize]))
         });
         assert_eq!(reply.status(), 206);
@@ -196,6 +203,43 @@ mod tests {
             reply.headers()[header::CONTENT_RANGE],
             "bytes 123-4194426/4294967295"
         );
+    }
+    #[test]
+    fn audio_supports_full_fetch_and_seeking() {
+        let len = MEDIA_CHUNK + 109;
+        let req = Request::builder().body(vec![]).unwrap();
+        let reply = media(&req, "audio/mpeg", len, |first, count| {
+            assert_eq!((first, count), (0, len));
+            Some(Cow::Owned(vec![0; count as usize]))
+        });
+        assert_eq!(reply.status(), 200);
+        assert_eq!(reply.headers()[header::ACCEPT_RANGES], "bytes");
+        assert_eq!(reply.body().len(), len as usize);
+        let req = Request::builder()
+            .header(header::RANGE, "bytes=-12")
+            .body(vec![])
+            .unwrap();
+        let reply = media(&req, "audio/wav", len, |first, count| {
+            assert_eq!((first, count), (len - 12, 12));
+            Some(Cow::Owned(vec![0; count as usize]))
+        });
+        assert_eq!(reply.status(), 206);
+        assert_eq!(
+            reply.headers()[header::CONTENT_RANGE],
+            format!("bytes {}-{}/{len}", len - 12, len - 1)
+        );
+        let req = Request::builder()
+            .header(header::RANGE, "bytes=30-")
+            .body(vec![])
+            .unwrap();
+        assert_eq!(media(&req, "audio/ogg", 30, |_, _| panic!()).status(), 416);
+        let req = Request::builder()
+            .method(Method::HEAD)
+            .body(vec![])
+            .unwrap();
+        let reply = media(&req, "audio/mp4", len, |_, _| panic!());
+        assert_eq!(reply.headers()[header::CONTENT_LENGTH], len.to_string());
+        assert!(reply.body().is_empty());
     }
     #[test]
     fn invalid_ranges_and_head_do_not_read_files() {

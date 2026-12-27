@@ -75,10 +75,10 @@ export function ScriptDialog({close,append,room}:{close:()=>void;append:(items:S
   </Modal>
 }
 
-export function RenderDialog({progress,cancel}:{progress:number;cancel:()=>void}){
-  return <Modal title="导出静音 WebM" icon={FileVideo} width={450} close={cancel}>
+export function RenderDialog({mp4,progress,cancel}:{mp4:boolean;progress:number;cancel:()=>void}){
+  return <Modal title={mp4?'导出有声 MP4':'导出静音 WebM'} icon={FileVideo} width={450} close={cancel}>
     <div className="modal-body export-story">
-      <p>正在按分镜时长实时合成并嵌入字幕。请保持窗口可见，关闭此对话框将取消导出。</p>
+      <p>{mp4?'正在逐帧合成画面、转场与字幕，并混合配音和背景音乐。输出 H.264 视频与 AAC 双声道音频。':'正在按分镜时长实时合成并嵌入字幕。请保持窗口可见。'}关闭此对话框将取消导出。</p>
       <div className="flex"><progress value={progress} max={100}/><strong>{progress}%</strong></div>
     </div>
     <div className="modal-foot"><button className="btn" onClick={cancel}>取消导出</button></div>

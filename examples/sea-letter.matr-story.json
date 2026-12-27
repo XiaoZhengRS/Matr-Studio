@@ -1,35 +1,57 @@
 {
   "story": {
     "cast": "阿澄，24 岁，齐下巴的黑短发，红色防风衣，白色有线耳机",
+    "music": {
+      "file": "@tide",
+      "name": "海风来信 · 钢琴与弦乐"
+    },
+    "musicLevel": 35,
     "name": "海风来信",
     "ratio": "16:9",
+    "roles": [
+      {
+        "rate": 0.92,
+        "speaker": "阿澄",
+        "voice": ""
+      },
+      {
+        "rate": 1.08,
+        "speaker": "小时候的阿澄",
+        "voice": ""
+      }
+    ],
     "shots": [
       {
         "dialogue": "海风送来了十年前的信。",
         "file": "@sea",
-        "id": "j306pp1sx",
+        "id": "89z300j9h",
         "scene": "海岸全景，晴空下白云舒展，细浪把阳光推向岸边，空镜",
         "seconds": 4,
         "speaker": "阿澄",
         "title": "晴空下的来信"
       },
       {
+        "blurEdges": true,
         "dialogue": "长大以后，你还会回来看海吗？",
         "file": "@coast",
-        "id": "kl6s199yh",
+        "id": "k6hwl3aox",
         "scene": "半身近景，红衣的阿澄在海边回眸，风吹起黑短发，耳机线轻晃",
         "seconds": 5,
         "speaker": "小时候的阿澄",
-        "title": "风中回眸"
+        "title": "风中回眸",
+        "transition": "dissolve",
+        "transitionMs": 600
       },
       {
         "dialogue": "我把“会呀”折成了一只纸船。",
         "file": "@letter",
-        "id": "j6elo7g1a",
+        "id": "zvpc82ui0",
         "scene": "背影中景，阿澄的红色衣角迎风扬起，一只白纸船从她手中飞向远处的灯塔",
         "seconds": 4,
         "speaker": "阿澄",
-        "title": "纸船捎去回信"
+        "title": "纸船捎去回信",
+        "transition": "wipe",
+        "transitionMs": 500
       }
     ],
     "style": "手绘动画，盛夏的蓝绿色海岸，明亮的云影，细腻的逆光"
