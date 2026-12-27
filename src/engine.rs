@@ -226,6 +226,7 @@ fn launch(
     let file = File::create(&log).map_err(|e| e.to_string())?;
     let mut cmd = Command::new(&rt.python);
     cmd.current_dir(&rt.root)
+        .arg("-s")
         .arg("-u")
         .arg(rt.root.join("main.py"))
         .args([
@@ -322,7 +323,8 @@ fn ready(agent: &ureq::Agent, origin: &str) -> Result<Value> {
             }
             return Ok(result);
         }
-        if start.elapsed() > Duration::from_secs(120) {
+        // On first launch Windows may scan thousands of extracted Python files.
+        if start.elapsed() > Duration::from_secs(300) {
             return Err("CUDA 启动超时，请检查本地引擎日志".into());
         }
         thread::sleep(Duration::from_millis(240))
@@ -416,8 +418,7 @@ fn wait_result(
         thread::sleep(Duration::from_millis(360));
     }
 }
-fn execute(payload: &Value, probe: bool) -> Result<Value> {
-    let rt = runtime::find()?;
+fn execute(rt: &runtime::Runtime, payload: &Value, probe: bool) -> Result<Value> {
     if payload["trustedRoot"].as_str() != rt.root.to_str()
         || payload["trustedPython"].as_str() != rt.python.to_str()
     {
@@ -455,7 +456,7 @@ fn execute(payload: &Value, probe: bool) -> Result<Value> {
     };
     phase("正在启动 CUDA", 5);
     let (origin, log) = launch(
-        &rt,
+        rt,
         device,
         video || options["lowMemory"] == true,
         &locations.yaml()?,
@@ -498,6 +499,17 @@ impl Drop for RequestGuard {
     }
 }
 pub fn run(payload: &Value, probe: bool) -> Result<Value> {
+    run_with(&runtime::find()?, payload, probe)
+}
+/// Test the staged installation before changing the user's active runtime.
+pub fn test_candidate(rt: &runtime::Runtime, device: u32) -> Result<Value> {
+    run_with(
+        rt,
+        &json!({"trustedRoot":rt.root,"trustedPython":rt.python,"options":{"device":device}}),
+        true,
+    )
+}
+fn run_with(rt: &runtime::Runtime, payload: &Value, probe: bool) -> Result<Value> {
     {
         let mut s = state();
         if s.busy {
@@ -509,7 +521,7 @@ pub fn run(payload: &Value, probe: bool) -> Result<Value> {
         s.progress = 1;
     }
     let mut guard = RequestGuard { keep: false };
-    let result = execute(payload, probe);
+    let result = execute(rt, payload, probe);
     if state().canceled {
         return Err("已停止推理并释放显存".into());
     }

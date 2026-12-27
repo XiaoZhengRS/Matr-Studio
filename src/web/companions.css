@@ -1,0 +1,42 @@
+.companions {
+  margin:7px 0 10px;padding:11px 14px 12px;border-radius:10px;
+  background:#f6f9ff;border:1px solid #dbe7fa;color:#586d8b;
+  font-size:12px;font-variant-numeric:tabular-nums
+}
+.comp-row,.comp-row h3,.comp-ready,.comp-token {display:flex;align-items:center;gap:8px}
+.companions h3 {color:#243e66;font-size:13px;flex-shrink:0}
+.comp-row h3 svg,.comp-live b {color:var(--blue)}
+.comp-base,.comp-file span {min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.comp-base {flex:1}
+.comp-ready {color:#087854;gap:4px;font-weight:600}
+.companions p {line-height:1.55;margin:6px 0 0;overflow-wrap:anywhere;user-select:text}
+.comp-file {
+  display:grid;grid-template-columns:14px 68px minmax(0,1fr) 66px 48px;
+  align-items:center;gap:8px;height:30px;cursor:pointer
+}
+.comp-file:has(input:disabled) {cursor:default}
+.comp-file:not(:has(input:disabled)):hover {color:var(--blue)}
+.comp-row+.comp-file,.companions p+.comp-file {margin-top:6px}
+.comp-file+.comp-file {border-top:1px solid #e5ecf8}
+.comp-file input {height:14px;width:14px;cursor:inherit}
+.comp-file input:focus-visible {outline:2px solid #84aaff;outline-offset:2px}
+.comp-file b,.comp-actions b {font-weight:600;color:#334e73}
+.comp-file span+span {text-align:right}
+.comp-file em {font-style:normal;justify-self:end}
+.comp-actions,.comp-live {margin-top:7px}
+.comp-actions select,.comp-token {
+  height:32px;min-width:0;padding:0 8px;border:1px solid #d6e1f1;
+  border-radius:7px;background:#fff;color:#314866
+}
+.comp-actions select {cursor:pointer}
+.comp-token {flex:1;gap:6px;color:#7589a6}
+.comp-token input {min-width:0;width:100%;color:#263f66}
+.comp-token:focus-within {border-color:#87abf9;box-shadow:0 0 0 2px #316bf319}
+.comp-live .comp-row {min-height:32px}
+.comp-live progress {display:block;width:100%;height:5px;margin:6px 0 2px;accent-color:var(--blue)}
+.comp-live progress::-webkit-progress-bar {border-radius:5px;background:#dce7fb}
+.comp-live progress::-webkit-progress-value {border-radius:5px;background:var(--blue);transition:width .2s}
+.comp-warn {color:#a94927}
+
+.comp-selectors {display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.comp-selectors .cfg-field {grid-template-columns:80px minmax(0,1fr)}

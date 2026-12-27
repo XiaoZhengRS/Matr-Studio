@@ -8,10 +8,12 @@ export type GPU = {
 }
 export type Config = {
   device:number;lowMemory:boolean;autoRelease:boolean;videoFamily:'auto'|'minimax'|'wan'
+  imageFamily:'auto'|'sd15'|'sdxl';imageLayout:'auto'|'split'|'checkpoint';clipL:string;clipG:string
   imageVae:string;wanVae:string;wanEncoder:string;h3Vae:string;h3Encoder:string
 }
 export const defaults:Config={
   device:0,lowMemory:false,autoRelease:true,videoFamily:'auto',
+  imageFamily:'auto',imageLayout:'auto',clipL:'',clipG:'',
   imageVae:'',wanVae:'',wanEncoder:'',h3Vae:'',h3Encoder:''
 }
 const safe=(m:LocalModel)=>/\.safetensors$/i.test(m.filename)&&m.id.startsWith('local:')
@@ -36,7 +38,7 @@ export function mergeInventory(existing:LocalModel[],found:LocalModel[]){
 export function hydrate(flow:Flow,mode:Mode,models:LocalModel[]):Flow {
   const bases=models.filter(m=>safe(m)&&m.kind==='checkpoint')
   const pref=mode==='video'?['MiniMax H3','Wan 2.1']:['SD 1.5','SDXL']
-  const choice=pref.map(f=>bases.find(m=>m.family===f&&(mode==='video'||m.component!=='diffusion_model'))).find(Boolean)
+  const choice=pref.map(f=>bases.find(m=>m.family===f)).find(Boolean)
   const old=flow.nodes.some(n=>n.data.kind==='model'&&['anime','wan','dream','flux'].includes(n.data.model??''))
   const nodes=flow.nodes.map(n=>{
     const d={...n.data}
@@ -56,10 +58,21 @@ export function miniMax(flow:Flow,models:LocalModel[],options:Config){
   const first=flow.nodes.find(n=>n.data.kind==='model')
   return models.find(m=>m.id===first?.data.model)?.family==='MiniMax H3'
 }
-export function parameters(mode:Mode,models:LocalModel[],options:Config,h3:boolean){
+export function imageFamily(base:LocalModel|undefined,options:Config):'sd15'|'sdxl'{
+  if(options.imageFamily!=='auto')return options.imageFamily
+  return base?.family==='SDXL'?'sdxl':'sd15'
+}
+export function imageSplit(base:LocalModel|undefined,options:Config){
+  return options.imageLayout==='auto'?base?.component==='diffusion_model':options.imageLayout==='split'
+}
+export function parameters(mode:Mode,models:LocalModel[],options:Config,h3:boolean,base?:LocalModel){
   const {device,lowMemory,autoRelease}=options
   const common={device,lowMemory,autoRelease}
-  if(mode==='image')return {...common,vae:options.imageVae}
+  if(mode==='image'){
+    const family=imageFamily(base,options)
+    return {...common,vae:options.imageVae,imageFamily:family,imageSplit:imageSplit(base,options),
+      clipL:options.clipL,clipG:family==='sdxl'?options.clipG:''}
+  }
   return {...common,videoFamily:h3?'minimax':'wan',
     vae:(h3?options.h3Vae:options.wanVae)||autoComponent(models,h3,'vae')?.id,
     textEncoder:(h3?options.h3Encoder:options.wanEncoder)||autoComponent(models,h3,'text_encoder')?.id

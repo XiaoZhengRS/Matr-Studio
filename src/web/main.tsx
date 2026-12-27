@@ -18,6 +18,7 @@ import { Library } from './Library'
 import { CloudDialog, type CloudDraft } from './Cloud'
 import { Results, type Job } from './Results'
 import {formatSize, type LocalModel} from './catalog'
+import {useEnvironment} from './setup'
 import {Settings} from './Settings'
 import {defaults, hydrate, mergeInventory, miniMax, parameters, populate, type Config, type Runtime, type GPU} from './local'
 
@@ -54,6 +55,12 @@ function StudioApp(){
   const [showSide,sidebar]=useState(innerWidth>=1170)
   const [find,search]=useState(0)
   const [dialog,open]=useState<Dialog>(null)
+  const baseId=flow.nodes.find(n=>n.data.kind==='model')?.data.model
+  const selectedBase=models.find(m=>m.id===baseId)
+  const environment=useEnvironment(options.device,dialog==='settings'||dialog==='components',rt?.root,async()=>{
+    await detect()
+    await refreshStatus()
+  })
   const [menu,popup]=useState<Menu>()
   const [toastMsg,say]=useState('')
   const [request,catalog]=useState<LibraryRequest>({kind:'all'})
@@ -245,7 +252,7 @@ function StudioApp(){
   const pick=(r:LibraryRequest)=>{catalog(r);open('library')}
   const chosen=flow.nodes.find(n=>n.id===request.node)
   const used=[...project.image.nodes,...project.video.nodes].flatMap(n=>[n.data.model||'',...(n.data.layers||[]).map(l=>l.model)])
-  used.push(options.imageVae,options.h3Encoder,options.h3Vae,options.wanVae,options.wanEncoder)
+  used.push(options.clipL,options.clipG,options.imageVae,options.h3Encoder,options.h3Vae,options.wanVae,options.wanEncoder)
   function apply(m:LocalModel){
     if(!m.filename.toLowerCase().endsWith('.safetensors'))return toast('当前仅支持使用 safetensors 权重推理')
     if(mode==='video'&&h3&&m.kind==='lora')return toast('MiniMax H3 暂不支持 LoRA，请选择 Wan 2.1')
@@ -253,8 +260,8 @@ function StudioApp(){
       setOptions({...options,[mode==='image'?'imageVae':h3?'h3Vae':'wanVae']:m.id})
       close();toast('已在推理设置中选用 '+m.name);return
     }
-    if(m.kind==='checkpoint'&&mode==='image'&&m.component==='diffusion_model')
-      return toast('生图需要含 CLIP 和 VAE 的 SD 1.x 或 SDXL 整合底模')
+    if(m.kind==='checkpoint'&&mode==='image'&&/^(MiniMax|Wan )/.test(m.family))
+      return toast('视频模型请切换到生视频工作流')
     if(m.kind==='checkpoint'&&mode==='video'&&['SD 1.5','SDXL','Wan 2.2'].includes(m.family))
       return toast('请选择 MiniMax H3 或 Wan 2.1 文生视频底模')
     const item=chosen||flow.nodes.find(n=>n.data.kind===(m.kind==='vae'?'vae':'model'))
@@ -274,6 +281,10 @@ function StudioApp(){
         setOptions(p=>({...p,videoFamily:'auto'}))
     }
     else add(m.kind==='vae'?'vae':'model',undefined,{model:m.id})
+    if(m.kind==='checkpoint'&&base?.id!==m.id){
+      if(mode==='image')setOptions(p=>({...p,imageFamily:'auto',imageLayout:'auto',imageVae:'',clipL:'',clipG:''}))
+      if(mode==='video'||m.component==='diffusion_model'){open('components');return}
+    }
     close();if(mismatch){toast(`LoRA 系列为 ${m.family}，当前底模为 ${base.family}，请核对兼容性`);return}
     toast(`已选择 ${m.name}${engine==='cloud'?'，仅在本地工作流生效':''}`)
   }
@@ -290,9 +301,15 @@ function StudioApp(){
   }
   async function launch(confirmed=false){
     if(!flow.nodes.length)return toast('请先添加节点')
-    if(!rt?.found||!card||!gpu?.available){open('settings');return}
+    if(environment.busy||!rt?.found||!card||!gpu?.available){open('settings');return}
     const start:Job={mode,id:uid(),flow:slim(flow),time:Date.now(),status:'done',demo:false}
-    const args=parameters(mode,models,options,h3)
+    const args=parameters(mode,models,options,h3,selectedBase)
+    if('imageFamily' in args&&((args.imageSplit&&(!args.vae||!args.clipL))||
+      (args.imageFamily==='sdxl'&&!!args.clipL!==!!args.clipG))){
+      open('components')
+      setTimeout(()=>toast('请先配齐底模所需的 VAE 和文本编码器'),100)
+      return
+    }
     start.inference={...options}
     if(mode==='video'&&'textEncoder' in args){
       start.inference.videoFamily=args.videoFamily as Config['videoFamily']
@@ -409,7 +426,7 @@ function StudioApp(){
             </div>
             <div className="run-zone">
               {loaded&&!task&&!testing?<button className="queue" title="释放本地模型和显存" onClick={()=>release().then(toast).catch(report)}><Monitor size={16}/>释放显存</button>:
-                <button className="queue" title="推理设置" onClick={()=>open('settings')}><Settings2 size={16}/><span>推理设置</span></button>}
+                <button className="queue" title="推理设置" onClick={()=>open('settings')}><Settings2 size={16}/><span>{environment.busy?'配置中…':rt&&!rt.found?'安装推理环境':'推理设置'}</span></button>}
               <button className="queue queue-counter" title="任务记录" onClick={()=>open('history')}><ListVideo size={17}/><span>任务队列</span><b>{task?1:0}</b></button>
               <div className={'run '+(task?'stop':'')}>
                 <button disabled={testing} title={task?'停止推理并释放显存':'运行工作流 (Ctrl+Enter)'} onClick={run}>{task?<><Square size={13} fill="currentColor"/>停止 {progress}%</>:<><Play size={14} fill="currentColor"/>{testing?'检测中':engine==='local'?'运行':'云端任务'}</>}</button>
@@ -445,7 +462,7 @@ function StudioApp(){
       else {
         if(j.inference){
           const cfg=j.inference
-          setOptions(p=>j.mode==='image'?{...p,imageVae:cfg.imageVae}:
+          setOptions(p=>j.mode==='image'?{...p,imageVae:cfg.imageVae,imageFamily:cfg.imageFamily||'auto',imageLayout:cfg.imageLayout||'auto',clipL:cfg.clipL||'',clipG:cfg.clipG||''}:
             {...p,videoFamily:cfg.videoFamily,h3Vae:cfg.h3Vae,h3Encoder:cfg.h3Encoder,wanVae:cfg.wanVae,wanEncoder:cfg.wanEncoder})
         }
         local()
@@ -489,7 +506,7 @@ function StudioApp(){
         <button className="btn primary" onClick={()=>{void write('trustedRuntime',[rt?.root,rt?.python]);close();void launch(true)}}>确认并运行</button>
       </div>
     </Modal>}
-    {(dialog==='settings'||dialog==='components')&&<Settings initialTab={dialog==='components'?'models':'local'} rt={rt} gpu={gpu} options={options} setOptions={setOptions} prefs={prefs} toggle={toggle}
+    {(dialog==='settings'||dialog==='components')&&<Settings mode={mode} base={selectedBase} downloads={downloads} environment={environment} initialTab={dialog==='components'?'models':'local'} rt={rt} gpu={gpu} options={options} setOptions={setOptions} prefs={prefs} toggle={toggle}
       close={close} cloud={()=>open('cloud')} busy={!!task||testing} loaded={loaded} detect={detect} scan={()=>scan()} probe={probe}
       release={release} models={models} h3={h3}/>}
     {dialog==='help'&&<Modal title="帮助与快捷键" icon={CircleHelp} width={468} close={close}>

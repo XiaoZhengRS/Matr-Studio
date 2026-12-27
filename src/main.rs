@@ -3,16 +3,19 @@
 mod assets;
 mod catalog;
 mod cloud;
+mod components;
 mod downloads;
 mod engine;
 mod gpu;
 mod graph;
 mod hubs;
 mod outputs;
+mod provision;
 #[cfg(test)]
 mod real_tests;
 mod runtime;
 mod storage;
+mod unpack;
 mod upgrade;
 mod verse;
 mod video;
@@ -39,7 +42,19 @@ struct Command {
 struct Reply(u32, Result<Value, String>, bool);
 
 fn dispatch(action: &str, payload: Value) -> Result<Value, String> {
+    if matches!(
+        action,
+        "probe" | "localRun" | "chooseRuntime" | "installUpdate"
+    ) && provision::busy()
+    {
+        return Err("推理环境正在安装，请稍后再试".into());
+    }
     match action {
+        "environment" => provision::handle(&payload),
+        "modelAvailable" => Ok(json!(
+            catalog::resolve(payload["id"].as_str().unwrap_or_default()).is_ok()
+        )),
+        "componentPlan" => components::plan(&payload),
         "hub" => downloads::handle(&payload),
         "cloud" => cloud::handle(&payload),
         "version" => Ok(json!(env!("CARGO_PKG_VERSION"))),

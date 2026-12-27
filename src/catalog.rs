@@ -365,6 +365,7 @@ pub(crate) fn infer_family(value: &str) -> Option<&'static str> {
         ("dreamshaperxl", "SDXL"),
         ("anythingv5", "SD 1.5"),
         ("stablediffusion15", "SD 1.5"),
+        ("stablediffusionv15", "SD 1.5"),
         ("sd35", "SD 3.5"),
         ("sd3", "SD 3"),
         ("sd21", "SD 2.1"),
@@ -403,6 +404,7 @@ mod tests {
         assert_eq!(infer_family("Wan_2.2"), Some("Wan 2.2"));
         assert_eq!(infer_family("sd-v3.5"), Some("SD 3.5"));
         assert_eq!(infer_family("SD_1-5"), Some("SD 1.5"));
+        assert_eq!(infer_family("stable-diffusion-v1-5/model"), Some("SD 1.5"));
         assert_eq!(infer_kind("control_net"), Some("controlnet"));
         assert_eq!(infer_kind("vae-ft-mse"), Some("vae"));
         assert_eq!(infer_kind("LoRA"), Some("lora"));

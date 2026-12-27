@@ -328,8 +328,11 @@
         const result = await native("hub", { op: "start", ...d });
         accept(result);
         if (result.state === "failed" && !document.querySelector(".hub")) notify(result.error ?? "模型下载失败");
+        return result;
       } catch (e) {
-        show({ state: "failed", provider, repo, path, kind, error: e.message });
+        const failure = { state: "failed", provider, repo, path, kind, error: e.message };
+        show(failure);
+        return failure;
       } finally {
         clearInterval(timer);
         running.current = false;
@@ -421,7 +424,7 @@
       const before = document.activeElement;
       const el = ref.current;
       if (!el.contains(document.activeElement)) el.focus();
-      function keys(e) {
+      function keys2(e) {
         if (e.key === "Escape") {
           close();
           return;
@@ -437,9 +440,9 @@
           items[0]?.focus();
         }
       }
-      window.addEventListener("keydown", keys);
+      window.addEventListener("keydown", keys2);
       return () => {
-        window.removeEventListener("keydown", keys);
+        window.removeEventListener("keydown", keys2);
         before?.focus?.();
       };
     }, []);
@@ -548,7 +551,7 @@
     return /* @__PURE__ */ MatrUI.createElement("div", { className: "sockets" }, /* @__PURE__ */ MatrUI.createElement("div", null, inputs.map((s) => /* @__PURE__ */ MatrUI.createElement(Port, { key: s, signal: s }))), /* @__PURE__ */ MatrUI.createElement("div", null, outputs.map((s) => /* @__PURE__ */ MatrUI.createElement(Port, { key: s, signal: s, out: true, label: simple ? "条件" : void 0 }))));
   }
   function Models({ id: id2, data }) {
-    const { models, pick, update, h3, mode, settings } = useStudio();
+    const { models, pick, update, h3, settings } = useStudio();
     const model = models.find((m) => m.id === data.model);
     const layers = data.layers ?? [];
     const activeLayers = layers.filter((l) => l.enabled && l.weight !== 0).length;
@@ -558,7 +561,7 @@
     function change(index, change2) {
       update(id2, { layers: layers.map((l, i) => i === index ? { ...l, ...change2 } : l) }, "layers");
     }
-    return /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, data.kind === "lora" && /* @__PURE__ */ MatrUI.createElement(Sockets, { inputs: ["model", "clip"], outputs: ["model", "clip"] }), /* @__PURE__ */ MatrUI.createElement("div", { className: "model-body nodrag" }, data.kind !== "lora" && /* @__PURE__ */ MatrUI.createElement("button", { className: "choose-model", onClick: () => pick({ node: id2, kind: data.kind === "vae" ? "vae" : "checkpoint" }) }, /* @__PURE__ */ MatrUI.createElement(Cover, { model }), /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement("strong", { title: model?.filename }, model?.name ?? "选择本地模型"), /* @__PURE__ */ MatrUI.createElement("small", null, model ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("span", null, model.family), formatSize(model.size)) : "打开模型库")), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 16 })), mode === "video" && data.kind === "model" && /* @__PURE__ */ MatrUI.createElement("button", { className: "video-weights", onClick: settings, title: "选择视频模型系列、文本编码器和 VAE" }, /* @__PURE__ */ MatrUI.createElement(Settings2, { size: 15 }), "文本编码器与 VAE", /* @__PURE__ */ MatrUI.createElement(ChevronRight, { className: "push", size: 15 })), data.kind !== "vae" && (h3 ? /* @__PURE__ */ MatrUI.createElement("div", { className: "h3-layers" }, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), "H3 工作流不支持 LoRA", activeLayers > 0 && /* @__PURE__ */ MatrUI.createElement("button", { className: "push", onClick: () => update(id2, { layers: layers.map((l) => ({ ...l, enabled: false })) }) }, "全部关闭")) : /* @__PURE__ */ MatrUI.createElement("div", { className: "lora-stack" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "stack-top" }, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), " LoRA", layers.length > 1 && /* @__PURE__ */ MatrUI.createElement("div", { className: "pages" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "上一个 LoRA", onClick: () => choose((currentPage + layers.length - 1) % layers.length) }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 14 })), /* @__PURE__ */ MatrUI.createElement("span", null, currentPage + 1, " / ", layers.length), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "下一个 LoRA", onClick: () => choose((currentPage + 1) % layers.length) }, /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 14 }))), /* @__PURE__ */ MatrUI.createElement("button", { title: "添加 LoRA", className: "icon push", onClick: () => pick({ kind: "lora", node: id2, add: true }) }, /* @__PURE__ */ MatrUI.createElement(Plus, { size: 16 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "layer-list nowheel" }, layers.map((layer, index) => {
+    return /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, data.kind === "lora" && /* @__PURE__ */ MatrUI.createElement(Sockets, { inputs: ["model", "clip"], outputs: ["model", "clip"] }), /* @__PURE__ */ MatrUI.createElement("div", { className: "model-body nodrag" }, data.kind !== "lora" && /* @__PURE__ */ MatrUI.createElement("button", { className: "choose-model", onClick: () => pick({ node: id2, kind: data.kind === "vae" ? "vae" : "checkpoint" }) }, /* @__PURE__ */ MatrUI.createElement(Cover, { model }), /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement("strong", { title: model?.filename }, model?.name ?? "选择本地模型"), /* @__PURE__ */ MatrUI.createElement("small", null, model ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("span", null, model.family), formatSize(model.size)) : "打开模型库")), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 16 })), data.kind === "model" && /* @__PURE__ */ MatrUI.createElement("button", { className: "video-weights", onClick: settings, title: "选择模型系列，一键下载文本编码器和 VAE" }, /* @__PURE__ */ MatrUI.createElement(Settings2, { size: 15 }), "配套下载 · 编码器与 VAE", /* @__PURE__ */ MatrUI.createElement(ChevronRight, { className: "push", size: 15 })), data.kind !== "vae" && (h3 ? /* @__PURE__ */ MatrUI.createElement("div", { className: "h3-layers" }, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), "H3 工作流不支持 LoRA", activeLayers > 0 && /* @__PURE__ */ MatrUI.createElement("button", { className: "push", onClick: () => update(id2, { layers: layers.map((l) => ({ ...l, enabled: false })) }) }, "全部关闭")) : /* @__PURE__ */ MatrUI.createElement("div", { className: "lora-stack" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "stack-top" }, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), " LoRA", layers.length > 1 && /* @__PURE__ */ MatrUI.createElement("div", { className: "pages" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "上一个 LoRA", onClick: () => choose((currentPage + layers.length - 1) % layers.length) }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 14 })), /* @__PURE__ */ MatrUI.createElement("span", null, currentPage + 1, " / ", layers.length), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "下一个 LoRA", onClick: () => choose((currentPage + 1) % layers.length) }, /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 14 }))), /* @__PURE__ */ MatrUI.createElement("button", { title: "添加 LoRA", className: "icon push", onClick: () => pick({ kind: "lora", node: id2, add: true }) }, /* @__PURE__ */ MatrUI.createElement(Plus, { size: 16 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "layer-list nowheel" }, layers.map((layer, index) => {
       if (index !== currentPage) return null;
       const current = models.find((m) => m.id === layer.model);
       return /* @__PURE__ */ MatrUI.createElement("div", { className: "layer " + (layer.enabled ? "" : "inactive"), key: index }, /* @__PURE__ */ MatrUI.createElement("div", { className: "flex" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "field layer-name", title: current?.filename ?? "选择 LoRA", onClick: () => pick({ kind: "lora", node: id2, index }) }, /* @__PURE__ */ MatrUI.createElement("span", null, current?.name ?? "选择 LoRA"), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 14 })), /* @__PURE__ */ MatrUI.createElement(Switch, { value: layer.enabled, label: "启用 LoRA " + (index + 1), set: (enabled) => change(index, { enabled }) }), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon remove-layer", title: "移除 LoRA", onClick: () => update(id2, { layers: layers.filter((_, i) => i !== index) }) }, /* @__PURE__ */ MatrUI.createElement(X, { size: 14 }))), /* @__PURE__ */ MatrUI.createElement(Range, { label: "强度", value: layer.weight, min: -2, max: 2, set: (weight) => change(index, { weight }) }));
@@ -904,7 +907,7 @@
         onDrop: (e) => {
           e.preventDefault();
           const k = e.dataTransfer.getData("application/matr");
-          if (groups.some(([, keys]) => keys.includes(k))) addAt(k, api.screenToFlowPosition({ x: e.clientX - zoom * spec(k).width / 2, y: e.clientY - zoom * 20 }));
+          if (groups.some(([, keys2]) => keys2.includes(k))) addAt(k, api.screenToFlowPosition({ x: e.clientX - zoom * spec(k).width / 2, y: e.clientY - zoom * 20 }));
         },
         nodesFocusable: !locked,
         selectionMode: SelectionMode.Partial,
@@ -1319,7 +1322,7 @@
     const spaces = session?.me?.workspaces ?? [];
     const space = spaces.length === 1 ? spaces[0] : spaces.find((s) => s.id === user?.default_workspace_id);
     const template2 = session?.workflows?.items?.find((t) => t.name === name);
-    const available = session?.account?.available;
+    const available2 = session?.account?.available;
     const remaining = session?.account?.daily_cap?.remaining;
     const matches = connected && (!active || active.base === session?.base && active.user === user?.id && (!active.workspace || active.workspace === space?.id));
     const durationOK = !video || Number.isInteger(draft.duration) && draft.duration >= 10 && draft.duration <= 120;
@@ -1506,7 +1509,7 @@
       });
     }
     const waitData = waiting && run?.nodes?.[waiting];
-    const account = !session ? /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-muted" }, "正在读取连接状态…") : connected ? /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-account" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-row" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "verse-online" }, "已连接"), /* @__PURE__ */ MatrUI.createElement("strong", null, user?.nickname || user?.id || "Matr Verse", space?.name && " · " + space.name), !question && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("button", { className: "verse-link push", disabled: !!busy, onClick: () => sessionAction("refresh") }, "刷新余额"), /* @__PURE__ */ MatrUI.createElement("button", { className: "verse-link", disabled: !!busy, onClick: () => sessionAction("disconnect") }, "断开"))), /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-row" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "verse-origin", title: session.base }, session.base), /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "可用 ", /* @__PURE__ */ MatrUI.createElement("b", null, number(available)), " 漫点"), remaining != null && remaining >= 0 && /* @__PURE__ */ MatrUI.createElement("span", null, "今日剩余 ", number(remaining)))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-account" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-row" }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 15 }), /* @__PURE__ */ MatrUI.createElement("b", null, "连接创作者 API"), /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "未连接")), /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-signin" }, /* @__PURE__ */ MatrUI.createElement(
+    const account = !session ? /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-muted" }, "正在读取连接状态…") : connected ? /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-account" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-row" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "verse-online" }, "已连接"), /* @__PURE__ */ MatrUI.createElement("strong", null, user?.nickname || user?.id || "Matr Verse", space?.name && " · " + space.name), !question && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("button", { className: "verse-link push", disabled: !!busy, onClick: () => sessionAction("refresh") }, "刷新余额"), /* @__PURE__ */ MatrUI.createElement("button", { className: "verse-link", disabled: !!busy, onClick: () => sessionAction("disconnect") }, "断开"))), /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-row" }, /* @__PURE__ */ MatrUI.createElement("span", { className: "verse-origin", title: session.base }, session.base), /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "可用 ", /* @__PURE__ */ MatrUI.createElement("b", null, number(available2)), " 漫点"), remaining != null && remaining >= 0 && /* @__PURE__ */ MatrUI.createElement("span", null, "今日剩余 ", number(remaining)))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-account" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-row" }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 15 }), /* @__PURE__ */ MatrUI.createElement("b", null, "连接创作者 API"), /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "未连接")), /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-signin" }, /* @__PURE__ */ MatrUI.createElement(
       "input",
       {
         "aria-label": "Matr Verse API 根地址",
@@ -1662,12 +1665,67 @@
     return /* @__PURE__ */ MatrUI.createElement(Modal, { title: gallery ? "作品库" : "任务记录", icon: gallery ? Images : History, width: 908, close }, /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-body" }, gallery ? /* @__PURE__ */ MatrUI.createElement(Gallery, { jobs }) : /* @__PURE__ */ MatrUI.createElement(HistoryList, { jobs, restore })));
   }
 
+  // src/web/setup.ts
+  function useEnvironment(device, visible, root, refresh) {
+    const [setup, show] = useState({ state: "idle" });
+    const [pending2, setPending] = useState(false);
+    const active = useRef(false);
+    const sequence = useRef(0);
+    async function action(op) {
+      if (active.current) return;
+      active.current = true;
+      const ticket = ++sequence.current;
+      setPending(true);
+      let reading = false;
+      const timer = op === "start" ? setInterval(async () => {
+        if (reading) return;
+        reading = true;
+        try {
+          const r = await native("environment", { op: "status" });
+          if (r && active.current && sequence.current === ticket && ["downloading", "verifying", "extracting", "testing"].includes(r.state)) show(r);
+        } catch (e) {
+          report(e);
+        } finally {
+          reading = false;
+        }
+      }, 400) : void 0;
+      try {
+        const r = await native("environment", { op, device });
+        clearInterval(timer);
+        ++sequence.current;
+        show(r);
+        if (op === "start" && r.state === "done" && r.runtime?.found) {
+          await write("trustedRuntime", [r.runtime.root, r.runtime.python]);
+          await refresh().catch(report);
+          notify("推理环境已安装，CUDA 验证通过");
+        } else if (op === "start" && r.error) notify(r.error);
+      } catch (e) {
+        show((previous) => ({ ...previous, state: "failed", error: e.message }));
+      } finally {
+        clearInterval(timer);
+        active.current = false;
+        setPending(false);
+      }
+    }
+    useEffect(() => {
+      if (visible) void action("info");
+    }, [device, visible, root]);
+    function pause() {
+      native("environment", { op: "pause" }).catch(report);
+    }
+    return { setup, busy: pending2, start: () => void action("start"), pause, choose: () => void action("choose"), info: () => action("info") };
+  }
+
   // src/web/local.ts
   var defaults = {
     device: 0,
     lowMemory: false,
     autoRelease: true,
     videoFamily: "auto",
+    imageFamily: "auto",
+    imageLayout: "auto",
+    clipL: "",
+    clipG: "",
     imageVae: "",
     wanVae: "",
     wanEncoder: "",
@@ -1694,7 +1752,7 @@
   function hydrate(flow, mode, models) {
     const bases = models.filter((m) => safe(m) && m.kind === "checkpoint");
     const pref = mode === "video" ? ["MiniMax H3", "Wan 2.1"] : ["SD 1.5", "SDXL"];
-    const choice = pref.map((f) => bases.find((m) => m.family === f && (mode === "video" || m.component !== "diffusion_model"))).find(Boolean);
+    const choice = pref.map((f) => bases.find((m) => m.family === f)).find(Boolean);
     const old = flow.nodes.some((n) => n.data.kind === "model" && ["anime", "wan", "dream", "flux"].includes(n.data.model ?? ""));
     const nodes = flow.nodes.map((n) => {
       const d = { ...n.data };
@@ -1714,16 +1772,245 @@
     const first = flow.nodes.find((n) => n.data.kind === "model");
     return models.find((m) => m.id === first?.data.model)?.family === "MiniMax H3";
   }
-  function parameters(mode, models, options, h3) {
+  function imageFamily(base, options) {
+    if (options.imageFamily !== "auto") return options.imageFamily;
+    return base?.family === "SDXL" ? "sdxl" : "sd15";
+  }
+  function imageSplit(base, options) {
+    return options.imageLayout === "auto" ? base?.component === "diffusion_model" : options.imageLayout === "split";
+  }
+  function parameters(mode, models, options, h3, base) {
     const { device, lowMemory, autoRelease } = options;
     const common = { device, lowMemory, autoRelease };
-    if (mode === "image") return { ...common, vae: options.imageVae };
+    if (mode === "image") {
+      const family = imageFamily(base, options);
+      return {
+        ...common,
+        vae: options.imageVae,
+        imageFamily: family,
+        imageSplit: imageSplit(base, options),
+        clipL: options.clipL,
+        clipG: family === "sdxl" ? options.clipG : ""
+      };
+    }
     return {
       ...common,
       videoFamily: h3 ? "minimax" : "wan",
       vae: (h3 ? options.h3Vae : options.wanVae) || autoComponent(models, h3, "vae")?.id,
       textEncoder: (h3 ? options.h3Encoder : options.wanEncoder) || autoComponent(models, h3, "text_encoder")?.id
     };
+  }
+
+  // src/web/Companions.tsx
+  var families = { sd15: "SD 1.5", sdxl: "SDXL", minimax: "MiniMax H3", wan: "Wan 2.1" };
+  var labels3 = { vae: "VAE", clip_l: "CLIP-L", clip_g: "CLIP-G", text_encoder: "文本编码器" };
+  var keys = {
+    sd15: { vae: "imageVae", clip_l: "clipL" },
+    sdxl: { vae: "imageVae", clip_l: "clipL", clip_g: "clipG" },
+    minimax: { vae: "h3Vae", text_encoder: "h3Encoder" },
+    wan: { vae: "wanVae", text_encoder: "wanEncoder" }
+  };
+  var available = (model) => model && native("modelAvailable", { id: model.id });
+  function Companions(props) {
+    const { base, mode, options, change, busy, downloads } = props;
+    const [installing, lock] = useState(false);
+    const image = mode === "image";
+    const auto = image ? options.imageFamily === "auto" : options.videoFamily === "auto";
+    const family = image ? imageFamily(base, options) : options.videoFamily !== "auto" ? options.videoFamily : base?.family === "MiniMax H3" ? "minimax" : "wan";
+    const known = !auto || base?.family === families[family];
+    return /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, image && /* @__PURE__ */ MatrUI.createElement("div", { className: "comp-selectors" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-field" }, /* @__PURE__ */ MatrUI.createElement("span", null, "图像架构"), /* @__PURE__ */ MatrUI.createElement(
+      "select",
+      {
+        disabled: busy || installing || downloading(downloads.transfer),
+        value: options.imageFamily,
+        onChange: (e) => change({ imageFamily: e.target.value })
+      },
+      /* @__PURE__ */ MatrUI.createElement("option", { value: "auto" }, "自动匹配", auto && known ? " · " + families[family] : ""),
+      /* @__PURE__ */ MatrUI.createElement("option", { value: "sd15" }, "SD 1.5"),
+      /* @__PURE__ */ MatrUI.createElement("option", { value: "sdxl" }, "SDXL")
+    )), /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-field" }, /* @__PURE__ */ MatrUI.createElement("span", null, "底模类型"), /* @__PURE__ */ MatrUI.createElement(
+      "select",
+      {
+        disabled: busy || downloading(downloads.transfer),
+        value: options.imageLayout,
+        onChange: (e) => change({ imageLayout: e.target.value })
+      },
+      /* @__PURE__ */ MatrUI.createElement("option", { value: "auto" }, "自动匹配", base ? base.component === "diffusion_model" ? " · 分体" : " · 整合" : ""),
+      /* @__PURE__ */ MatrUI.createElement("option", { value: "checkpoint" }, "整合底模"),
+      /* @__PURE__ */ MatrUI.createElement("option", { value: "split" }, "分体 · UNet")
+    ))), !base ? /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-trust" }, "在画布选择本地底模后，即可安装配套组件。") : !known ? /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-warning" }, "无法自动匹配 ", base.family, " 的组件，请确认底模支持的", image ? "图像架构" : "视频系列", "后手动选择。") : /* @__PURE__ */ MatrUI.createElement(
+      Pack,
+      {
+        key: base.id + family + options.imageLayout,
+        ...props,
+        family,
+        running: installing,
+        onBusy: (active) => {
+          lock(active);
+          props.onBusy(active);
+        }
+      }
+    ));
+  }
+  function Pack({ family, mode, base, models, options, change, downloads, busy, onBusy, running }) {
+    const [provider, source] = useState(() => read("hubProvider", "modelscope") === "hf" ? "hf" : "modelscope");
+    const [token, auth] = useState("");
+    const [rows, list] = useState([]);
+    const [checking, check] = useState(true);
+    const [choices, select] = useState({});
+    const [error, warn] = useState("");
+    const [paused, pause] = useState(false);
+    const [current, step] = useState();
+    const embedded = mode === "image" && !imageSplit(base, options);
+    const t = downloads.transfer;
+    const locked = busy || running || downloading(t);
+    useEffect(() => {
+      if (running) return;
+      let live = true;
+      check(true);
+      async function inspect() {
+        const plan = await native("componentPlan", { family, provider, kinds: Object.keys(keys[family]), preview: true });
+        return Promise.all(plan.items.map(async (item) => {
+          const key = keys[family][item.role];
+          const id2 = options[key];
+          const candidate = id2 ? models.find((m) => m.id === id2 && m.kind === item.kind) : mode === "video" ? autoComponent(models, family === "minimax", item.kind) : void 0;
+          const bound = await available(candidate) ? candidate : void 0;
+          const match = !bound ? models.find((m) => m.kind === item.kind && m.origin?.sha256 === item.sha256 && m.size === item.size) : void 0;
+          const local = await available(match) ? match : void 0;
+          const stale = !!(id2 || candidate) && !bound;
+          const pair = family === "sdxl" && item.role !== "vae" && (options.clipL || options.clipG);
+          return { ...item, key, bound, local, stale, required: !embedded || stale || !!pair };
+        }));
+      }
+      inspect().then((items) => {
+        if (live) list(items);
+      }).catch((e) => {
+        if (live) {
+          list([]);
+          warn(e.message);
+        }
+      }).finally(() => {
+        if (live) check(false);
+      });
+      return () => {
+        live = false;
+      };
+    }, [options, models, provider, running]);
+    const selected = rows.filter((row) => !row.bound && (choices[row.role] ?? row.required));
+    const remote = selected.filter((row) => !row.local);
+    const total = remote.reduce((n, row) => n + row.size, 0);
+    const complete = rows.length > 0 && rows.every((row) => !!row.bound || !row.required);
+    function toggle(role, checked) {
+      const pair = family === "sdxl" && role !== "vae";
+      select({ ...choices, ...pair ? { clip_l: checked, clip_g: checked } : { [role]: checked } });
+      warn("");
+      pause(false);
+    }
+    async function install() {
+      if (locked || checking || !selected.length) return;
+      onBusy(true);
+      pause(false);
+      warn("");
+      const patch = {};
+      const bind = (role, model) => {
+        patch[keys[family][role]] = model.id;
+        change({ ...patch });
+      };
+      try {
+        for (const row of selected) if (row.local) {
+          if (!await available(row.local)) throw new Error("本地文件已被移除，请重新检查配套组件。");
+          bind(row.role, row.local);
+        }
+        if (!remote.length) return;
+        const kinds2 = remote.map((row) => row.role);
+        const plan = await native("componentPlan", { family, provider, kinds: kinds2, token: token.trim() });
+        for (const [index, item] of plan.items.entries()) {
+          step({ item, index: index + 1, count: plan.items.length });
+          const { repo, path, kind } = item;
+          const result = await downloads.start({ provider, repo, path, kind, token: token.trim() });
+          if (result?.state === "paused") {
+            pause(true);
+            return;
+          }
+          if (result?.state !== "done" || !result.model) throw new Error(result?.error || "组件下载未完成，请重试。");
+          if (!result.verified || result.model.origin?.sha256 !== item.sha256 || result.model.kind !== kind)
+            throw new Error(labels3[item.role] + " 文件与清单不符，未绑定。");
+          bind(item.role, result.model);
+        }
+      } catch (e) {
+        warn(e.message);
+      } finally {
+        step(void 0);
+        onBusy(false);
+      }
+    }
+    const active = current && t.path === current.item.path && t.repo === current.item.repo;
+    const percent = active && t.total ? Math.min(100, 100 * (t.received ?? 0) / t.total) : void 0;
+    const Action = paused ? Play : total ? Download : Check;
+    return /* @__PURE__ */ MatrUI.createElement("section", { className: "companions", "aria-label": "配套组件" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "comp-row" }, /* @__PURE__ */ MatrUI.createElement("h3", null, /* @__PURE__ */ MatrUI.createElement(Layers, { size: 15 }), families[family], " 配套组件"), /* @__PURE__ */ MatrUI.createElement("span", { className: "comp-base", title: base?.filename }, base?.filename), complete && !checking && !running && /* @__PURE__ */ MatrUI.createElement("span", { className: "comp-ready" }, /* @__PURE__ */ MatrUI.createElement(Check, { size: 14 }), embedded && rows.some((row) => !row.bound) ? "可用内置组件" : "已配齐")), embedded && /* @__PURE__ */ MatrUI.createElement("p", null, "默认使用底模内置组件。勾选可改用外部文件", family === "sdxl" ? "，两个 CLIP 需配套使用" : "", "。"), checking && !rows.length && /* @__PURE__ */ MatrUI.createElement("p", { role: "status" }, "正在检查本地组件…"), rows.map((row) => {
+      const filename2 = row.bound?.filename || row.local?.filename || row.path.split("/").pop();
+      const title = row.bound?.relativePath || row.local?.relativePath || row.repo + "/" + row.path;
+      return /* @__PURE__ */ MatrUI.createElement("label", { key: row.role, className: "comp-file", title }, /* @__PURE__ */ MatrUI.createElement(
+        "input",
+        {
+          type: "checkbox",
+          disabled: locked || checking || !!row.bound,
+          checked: !!row.bound || selected.includes(row),
+          onChange: (e) => toggle(row.role, e.target.checked)
+        }
+      ), /* @__PURE__ */ MatrUI.createElement("b", null, labels3[row.role]), /* @__PURE__ */ MatrUI.createElement("span", null, filename2), /* @__PURE__ */ MatrUI.createElement("span", null, formatSize(row.bound?.size ?? row.size)), /* @__PURE__ */ MatrUI.createElement("em", { className: row.bound ? "comp-ready" : row.stale ? "comp-warn" : "" }, row.bound ? "已配置" : row.local ? "可复用" : row.stale ? "已失效" : row.required ? "待安装" : "可选"));
+    }), running ? /* @__PURE__ */ MatrUI.createElement("div", { className: "comp-live" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "comp-row", role: "status" }, current ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("b", null, current.index, "/", current.count, " · ", labels3[current.item.role]), active && t.state === "verifying" ? "正在校验 SHA-256" : active && t.state === "downloading" ? /* @__PURE__ */ MatrUI.createElement("span", null, formatSize(t.received ?? 0), " / ", formatSize(t.total || current.item.size), t.speed ? " · " + formatSize(t.speed) + "/s" : "") : "正在准备…", percent != null && /* @__PURE__ */ MatrUI.createElement("b", { className: "push" }, percent.toFixed(1), "%"), active && t.state === "downloading" && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: downloads.cancel }, /* @__PURE__ */ MatrUI.createElement(Pause, { size: 14 }), "暂停")) : total ? "正在核对远程文件和版本…" : "正在绑定本地组件…"), /* @__PURE__ */ MatrUI.createElement("progress", { "aria-label": "当前组件下载进度", max: 100, value: percent })) : rows.some((row) => !row.bound) && /* @__PURE__ */ MatrUI.createElement("div", { className: "comp-row comp-actions" }, /* @__PURE__ */ MatrUI.createElement("select", { "aria-label": "配套组件下载来源", disabled: locked, value: provider, onChange: (e) => {
+      const next = e.target.value;
+      source(next);
+      auth("");
+      warn("");
+      pause(false);
+      void write("hubProvider", next);
+    } }, /* @__PURE__ */ MatrUI.createElement("option", { value: "modelscope" }, "魔搭 ModelScope"), /* @__PURE__ */ MatrUI.createElement("option", { value: "hf" }, "Hugging Face")), /* @__PURE__ */ MatrUI.createElement("label", { className: "comp-token" }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 14 }), /* @__PURE__ */ MatrUI.createElement(
+      "input",
+      {
+        type: "password",
+        autoComplete: "new-password",
+        maxLength: 4096,
+        spellCheck: false,
+        disabled: locked,
+        placeholder: "临时令牌（可选）",
+        "aria-label": "临时访问令牌，不保存",
+        value: token,
+        onChange: (e) => auth(e.target.value)
+      }
+    )), total > 0 && /* @__PURE__ */ MatrUI.createElement("b", null, formatSize(total)), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: locked || checking || !selected.length, onClick: install }, /* @__PURE__ */ MatrUI.createElement(Action, { size: 14 }), paused ? "继续安装" : !total && selected.length ? "绑定本地组件" : "一键安装所选")), paused && /* @__PURE__ */ MatrUI.createElement("p", { role: "status" }, "下载已暂停。已安装的组件会保留，继续下载请使用原来源。"), error && /* @__PURE__ */ MatrUI.createElement("p", { role: "alert", className: "comp-warn" }, error));
+  }
+
+  // src/web/Environment.tsx
+  var stages = {
+    idle: "",
+    downloading: "正在下载",
+    verifying: "正在校验安装包",
+    extracting: "正在解压",
+    testing: "正在验证 CUDA",
+    paused: "已暂停",
+    failed: "安装失败",
+    done: "已安装"
+  };
+  function Environment({ setup, busy, start, pause, choose }) {
+    const { state, bytes, received, required, free, path, version } = setup;
+    const active = ["downloading", "verifying", "extracting", "testing"].includes(state);
+    const failed = state === "failed";
+    const paused = state === "paused";
+    const current = !active && !failed && !paused && setup.managed;
+    const installed = !active && !failed && !paused && (current || setup.installed || state === "done");
+    const progress = Number.isFinite(setup.progress) ? Math.min(100, Math.max(0, setup.progress)) : void 0;
+    const blocking = setup.ready === false && !active && !current;
+    const detail = setup.error || setup.message || (blocking ? "请检查显卡、驱动和安装目录后重试。" : "");
+    const action = installed ? "切换到此环境" : paused ? "继续安装" : failed ? "重新安装" : "一键安装推理环境";
+    const ActionIcon = installed || paused ? Play : failed ? RotateCcw : Download;
+    const disk = [
+      bytes != null && !installed && (!active || state === "downloading") ? (active || paused ? formatSize(received ?? 0) + " / " : "安装包 ") + formatSize(bytes) : "",
+      required != null && !installed && !active ? "需要 " + formatSize(required) : "",
+      free != null && !installed && !active ? "可用 " + formatSize(free) : ""
+    ].filter(Boolean).join("  ·  ");
+    return /* @__PURE__ */ MatrUI.createElement("section", { className: "env-setup", "data-state": state, "aria-label": "独立推理环境" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "env-row" }, /* @__PURE__ */ MatrUI.createElement("h3", { title: setup.package }, /* @__PURE__ */ MatrUI.createElement(Box, { size: 16 }), "ComfyUI 官方便携版", version ? " " + version : "", " · NVIDIA"), current ? /* @__PURE__ */ MatrUI.createElement("span", { className: "env-installed push" }, /* @__PURE__ */ MatrUI.createElement(Check, { size: 14 }), "已安装 · 使用中") : active ? state === "downloading" && /* @__PURE__ */ MatrUI.createElement("button", { type: "button", className: "btn push", onClick: pause }, /* @__PURE__ */ MatrUI.createElement(Pause, { size: 14 }), "暂停") : /* @__PURE__ */ MatrUI.createElement("button", { type: "button", className: "btn primary push env-start", disabled: busy || blocking, onClick: start }, /* @__PURE__ */ MatrUI.createElement(ActionIcon, { size: 14 }), action)), active || paused ? /* @__PURE__ */ MatrUI.createElement("div", { className: "env-activity" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "env-row" }, /* @__PURE__ */ MatrUI.createElement("strong", { role: "status" }, stages[state]), disk && /* @__PURE__ */ MatrUI.createElement("span", null, disk), progress != null && /* @__PURE__ */ MatrUI.createElement("b", { className: "push" }, Math.floor(progress), "%")), /* @__PURE__ */ MatrUI.createElement("progress", { "aria-label": "推理环境安装进度", max: 100, value: progress }), /* @__PURE__ */ MatrUI.createElement("p", null, paused ? "保留了下载进度，继续安装时请使用原目录。" : "关闭设置窗口后会继续安装，请保持客户端运行。")) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("p", null, "自带独立的 Python 和 CUDA 版 PyTorch，无需预装，不修改系统环境。"), disk && /* @__PURE__ */ MatrUI.createElement("p", { className: "env-space" }, disk)), /* @__PURE__ */ MatrUI.createElement("div", { className: "env-row env-location" }, /* @__PURE__ */ MatrUI.createElement("span", null, "安装目录"), /* @__PURE__ */ MatrUI.createElement("code", { title: path }, path || "正在读取…"), !active && /* @__PURE__ */ MatrUI.createElement("button", { type: "button", disabled: busy, className: "env-choose", onClick: choose }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 14 }), "更改目录")), detail && /* @__PURE__ */ MatrUI.createElement("div", { className: "env-detail" + (failed || blocking ? " warn" : ""), role: failed ? "alert" : "status" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), /* @__PURE__ */ MatrUI.createElement("span", null, detail)));
   }
 
   // src/web/Settings.tsx
@@ -1734,7 +2021,7 @@
     ["updates", "在线升级", Download]
   ];
   var gib = (n) => (n / 1024).toFixed(1);
-  function Settings({ initialTab, rt, gpu, options, setOptions, prefs, toggle, close, cloud: cloud2, busy, loaded, detect, scan, probe, release, models, h3 }) {
+  function Settings({ mode, base, downloads, environment, initialTab, rt, gpu, options, setOptions, prefs, toggle, close, cloud: cloud2, busy, loaded, detect, scan, probe, release, models, h3 }) {
     const [tab, select] = useState(initialTab ?? "local");
     const [version, setVersion] = useState("");
     const [update, setUpdate] = useState();
@@ -1742,9 +2029,20 @@
     const [status, report2] = useState({ text: "", error: false });
     const installing = useRef(false);
     const device = gpu?.devices.find((d) => d.index === options.device);
-    const locked = busy || pending2;
+    const [packing, pack] = useState(false);
+    const locked = busy || pending2 || packing || environment.busy;
+    const split = imageSplit(base, options);
+    function onBusy(active) {
+      installing.current = active;
+      pack(active);
+    }
     const family = h3 ? "MiniMax H3" : "Wan 2.1";
-    const change = (patch) => setOptions({ ...options, ...patch });
+    const change = (patch) => setOptions((prev) => {
+      const next = { ...prev, ...patch };
+      if (patch.imageFamily && imageFamily(base, prev) !== imageFamily(base, next))
+        return { ...next, imageVae: "", clipL: "", clipG: "" };
+      return next;
+    });
     useEffect(() => {
       native("version").then(setVersion).catch((err) => report2({ text: err.message, error: true }));
     }, []);
@@ -1779,12 +2077,12 @@
       });
     }
     function component(label, key) {
-      const kind = key.endsWith("Encoder") ? "text_encoder" : "vae";
+      const kind = key.endsWith("Encoder") || key.startsWith("clip") ? "text_encoder" : "vae";
       const list = models.filter((m) => m.id.startsWith("local:") && m.kind === kind && /\.safetensors$/i.test(m.filename));
-      const auto = key === "imageVae" ? "使用底模内置 VAE" : "自动匹配 · " + (autoComponent(models, h3, kind)?.filename || "未找到配套文件");
+      const auto = mode === "image" ? split ? "请选择配套文件" : "使用底模内置组件" : "自动匹配 · " + (autoComponent(models, h3, kind)?.filename || "未找到配套文件");
       const value = options[key];
       const current = list.find((m) => m.id === value);
-      return /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-field" }, /* @__PURE__ */ MatrUI.createElement("span", null, label), /* @__PURE__ */ MatrUI.createElement("select", { value, title: value ? current?.filename || "索引失效，请重新选择" : auto, onChange: (e) => change({ [key]: e.target.value }) }, /* @__PURE__ */ MatrUI.createElement("option", { value: "" }, auto), value && !current && /* @__PURE__ */ MatrUI.createElement("option", { disabled: true, value }, "文件已移除，请重新选择"), list.map((m) => /* @__PURE__ */ MatrUI.createElement("option", { key: m.id, value: m.id }, m.relativePath || m.filename))));
+      return /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-field" }, /* @__PURE__ */ MatrUI.createElement("span", null, label), /* @__PURE__ */ MatrUI.createElement("select", { disabled: locked, value, title: value ? current?.filename || "索引失效，请重新选择" : auto, onChange: (e) => change({ [key]: e.target.value }) }, /* @__PURE__ */ MatrUI.createElement("option", { value: "" }, auto), value && !current && /* @__PURE__ */ MatrUI.createElement("option", { disabled: true, value }, "文件已移除，请重新选择"), list.map((m) => /* @__PURE__ */ MatrUI.createElement("option", { key: m.id, value: m.id }, m.relativePath || m.filename))));
     }
     return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "工作台设置", icon: Settings2, width: 698, close: () => {
       if (!installing.current) close();
@@ -1793,7 +2091,7 @@
       {
         key: id2,
         "aria-pressed": tab === id2,
-        disabled: pending2,
+        disabled: pending2 || packing,
         onClick: () => {
           select(id2);
           report2({ text: "", error: false });
@@ -1801,7 +2099,11 @@
       },
       /* @__PURE__ */ MatrUI.createElement(Icon, { size: 16 }),
       label
-    ))), /* @__PURE__ */ MatrUI.createElement("div", { key: tab, className: "modal-body cfg-body" }, tab === "local" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("h3", null, "CUDA 设备"), /* @__PURE__ */ MatrUI.createElement("span", { className: "cfg-state " + (gpu?.available && device ? "ready" : "") }, !gpu ? "检测中" : gpu.available && device ? "已检测到" : "设备不可用"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: locked, onClick: () => perform("正在重新检测…", () => detect()) }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 14 }), "重新检测")), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-device" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-gpu" }, /* @__PURE__ */ MatrUI.createElement("select", { "aria-label": "推理显卡", disabled: locked || !gpu?.devices.length, value: options.device, onChange: (e) => change({ device: +e.target.value }) }, !device && /* @__PURE__ */ MatrUI.createElement("option", { disabled: true, value: options.device }, gpu?.devices.length ? "请选择显卡" : "未选择显卡"), gpu?.devices.map((d) => /* @__PURE__ */ MatrUI.createElement("option", { key: d.index, value: d.index }, "GPU ", d.index, " · ", d.name))), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 15 })), device && /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "显存 ", /* @__PURE__ */ MatrUI.createElement("strong", null, device.usedMiB == null ? "—" : gib(device.usedMiB), " / ", gib(device.totalMiB), " GiB"))), device?.usedMiB != null && /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-meter" }, /* @__PURE__ */ MatrUI.createElement("i", { style: { width: Math.min(100, device.usedMiB / device.totalMiB * 100) + "%" } })), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-versions" }, /* @__PURE__ */ MatrUI.createElement("span", null, "驱动 ", /* @__PURE__ */ MatrUI.createElement("b", null, gpu?.driver || "—")), /* @__PURE__ */ MatrUI.createElement("span", { title: "显卡驱动支持的 CUDA 版本上限" }, "支持 CUDA ", /* @__PURE__ */ MatrUI.createElement("b", null, gpu?.cuda || "—")), /* @__PURE__ */ MatrUI.createElement("span", null, "Toolkit ", /* @__PURE__ */ MatrUI.createElement("b", null, gpu?.toolkit || "—")), /* @__PURE__ */ MatrUI.createElement("span", null, "PyTorch ", /* @__PURE__ */ MatrUI.createElement("b", null, rt?.torch || "—"))), gpu?.warning && /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-warning" }, gpu.warning)), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("h3", null, "ComfyUI ", rt?.comfy), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: locked, onClick: () => perform("请选择安装目录…", () => detect(true)) }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 15 }), "选择目录"), /* @__PURE__ */ MatrUI.createElement(
+    ))), /* @__PURE__ */ MatrUI.createElement("div", { key: tab, className: "modal-body cfg-body" }, tab === "local" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("h3", null, "CUDA 设备"), /* @__PURE__ */ MatrUI.createElement("span", { className: "cfg-state " + (gpu?.available && device ? "ready" : "") }, !gpu ? "检测中" : gpu.available && device ? "已检测到" : "设备不可用"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: locked, onClick: () => perform("正在重新检测…", async () => {
+      const message = await detect();
+      await environment.info();
+      return message;
+    }) }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 14 }), "重新检测")), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-device" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-gpu" }, /* @__PURE__ */ MatrUI.createElement("select", { "aria-label": "推理显卡", disabled: locked || !gpu?.devices.length, value: options.device, onChange: (e) => change({ device: +e.target.value }) }, !device && /* @__PURE__ */ MatrUI.createElement("option", { disabled: true, value: options.device }, gpu?.devices.length ? "请选择显卡" : "未选择显卡"), gpu?.devices.map((d) => /* @__PURE__ */ MatrUI.createElement("option", { key: d.index, value: d.index }, "GPU ", d.index, " · ", d.name))), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 15 })), device && /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "显存 ", /* @__PURE__ */ MatrUI.createElement("strong", null, device.usedMiB == null ? "—" : gib(device.usedMiB), " / ", gib(device.totalMiB), " GiB"))), device?.usedMiB != null && /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-meter" }, /* @__PURE__ */ MatrUI.createElement("i", { style: { width: Math.min(100, device.usedMiB / device.totalMiB * 100) + "%" } })), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-versions" }, /* @__PURE__ */ MatrUI.createElement("span", null, "驱动 ", /* @__PURE__ */ MatrUI.createElement("b", null, gpu?.driver || "—")), /* @__PURE__ */ MatrUI.createElement("span", { title: "显卡驱动支持的 CUDA 版本上限" }, "支持 CUDA ", /* @__PURE__ */ MatrUI.createElement("b", null, gpu?.cuda || "—")), /* @__PURE__ */ MatrUI.createElement("span", null, "Toolkit ", /* @__PURE__ */ MatrUI.createElement("b", null, gpu?.toolkit || "—")), /* @__PURE__ */ MatrUI.createElement("span", null, "PyTorch ", /* @__PURE__ */ MatrUI.createElement("b", null, rt?.torch || "—"))), gpu?.warning && /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-warning" }, gpu.warning)), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("h3", null, "ComfyUI ", rt?.comfy), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: locked, onClick: () => perform("请选择安装目录…", () => detect(true)) }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 15 }), "选择目录"), /* @__PURE__ */ MatrUI.createElement(
       "button",
       {
         className: "btn primary",
@@ -1810,7 +2112,7 @@
       },
       /* @__PURE__ */ MatrUI.createElement(Scan, { size: 15 }),
       "验证 CUDA"
-    )), rt?.found ? /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-paths" }, /* @__PURE__ */ MatrUI.createElement("span", null, "引擎目录"), /* @__PURE__ */ MatrUI.createElement("code", null, rt.root), /* @__PURE__ */ MatrUI.createElement("span", null, "Python"), /* @__PURE__ */ MatrUI.createElement("code", null, rt.python)) : /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-warning" }, rt?.message || "正在查找 ComfyUI 和 CUDA 版 PyTorch…"), /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-trust" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), "验证和生成会执行上述 Python 环境中的 ComfyUI，请只使用可信安装目录。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, "低显存模式", /* @__PURE__ */ MatrUI.createElement("small", null, "减小生图时的显存占用，生视频时自动启用")), /* @__PURE__ */ MatrUI.createElement(Switch, { label: "低显存模式", value: options.lowMemory, set: (lowMemory) => change({ lowMemory }) })), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, "完成后自动释放显存", /* @__PURE__ */ MatrUI.createElement("small", null, loaded ? "本地引擎已加载" : "当前未驻留模型", " · 关闭后可复用推理进程")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: !loaded || locked, onClick: () => perform("正在释放显存…", release) }, "释放显存"), /* @__PURE__ */ MatrUI.createElement(Switch, { label: "完成后自动释放显存", value: options.autoRelease, set: (autoRelease) => change({ autoRelease }) }))), tab === "models" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement(HardDrive, { size: 17 }), /* @__PURE__ */ MatrUI.createElement("h3", null, "已索引 ", models.filter((m) => !m.example).length, " 个本地模型"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: locked || !rt?.found, onClick: () => perform("正在扫描引擎模型目录…", scan) }, /* @__PURE__ */ MatrUI.createElement(Scan, { size: 15 }), "重新扫描")), /* @__PURE__ */ MatrUI.createElement("p", { className: "hint" }, "底模和 LoRA 在画布中选择。以下组件可从模型库导入，支持 .safetensors 文件。"), /* @__PURE__ */ MatrUI.createElement("h3", null, "生图"), component("图像 VAE", "imageVae"), /* @__PURE__ */ MatrUI.createElement("h3", null, "生视频"), /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-field" }, /* @__PURE__ */ MatrUI.createElement("span", null, "模型系列"), /* @__PURE__ */ MatrUI.createElement("select", { value: options.videoFamily, onChange: (e) => change({ videoFamily: e.target.value }) }, /* @__PURE__ */ MatrUI.createElement("option", { value: "auto" }, "自动匹配", options.videoFamily === "auto" ? " · " + family : ""), /* @__PURE__ */ MatrUI.createElement("option", { value: "minimax" }, "MiniMax H3"), /* @__PURE__ */ MatrUI.createElement("option", { value: "wan" }, "Wan 2.1"))), component("文本编码器", h3 ? "h3Encoder" : "wanEncoder"), component("视频 VAE", h3 ? "h3Vae" : "wanVae"), /* @__PURE__ */ MatrUI.createElement("div", { className: "note" }, h3 ? "MiniMax H3 生成 24 fps 静音视频，仅使用正向提示词。请关闭所有 LoRA，宽高自动对齐到 32 的倍数。" : "Wan 2.1 支持正向、负向提示词和多组 LoRA，宽高自动对齐到 16 的倍数。")), tab === "canvas" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("h3", null, "画布与保存"), [["dots", "显示画布点阵"], ["map", "显示小地图"], ["save", "在本机自动保存工作流"]].map(([key, label]) => /* @__PURE__ */ MatrUI.createElement("div", { key, className: "cfg-row" }, label, /* @__PURE__ */ MatrUI.createElement(Switch, { value: prefs[key], set: () => toggle(key), label }))), /* @__PURE__ */ MatrUI.createElement("h3", null, "云端算力"), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, "Matr Verse", /* @__PURE__ */ MatrUI.createElement("small", null, "连接工作区，选择云端模板并管理任务")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cloud2 }, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 16 }), "配置云端算力"))), tab === "updates" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement("h3", null, "Matr Studio ", version && "v" + version), /* @__PURE__ */ MatrUI.createElement("small", null, "Windows x64 · 稳定版")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn " + (!update?.available ? "primary" : ""), disabled: pending2, onClick: check }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 15 }), "检查更新")), update?.available && /* @__PURE__ */ MatrUI.createElement("section", { className: "cfg-release" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("h3", null, "可升级至 v", update.version), /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, formatSize(update.bytes))), /* @__PURE__ */ MatrUI.createElement("p", null, update.notes), /* @__PURE__ */ MatrUI.createElement("small", null, "请先保存工作流。确认后将下载并校验安装包，退出客户端并启动安装程序。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: locked, onClick: () => install(update) }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 15 }), "确认下载并安装 v", update.version)), /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-trust" }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 15 }), "更新清单使用 Ed25519 签名，安装前会核对文件大小和 SHA-256。"), /* @__PURE__ */ MatrUI.createElement("p", { className: "note" }, "默认更新通道需要 Git for Windows 和私有仓库读取权限。也可通过环境变量 MATR_UPDATE_FEED 指定以 /latest.json 结尾的 HTTPS 清单地址。"))), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot cfg-foot" }, /* @__PURE__ */ MatrUI.createElement("div", { role: "status", className: status.error ? "cfg-warning" : status.text ? "cfg-result" : "hint" }, pending2 ? /* @__PURE__ */ MatrUI.createElement("i", null) : status.error ? /* @__PURE__ */ MatrUI.createElement(Info, { size: 15 }) : status.text ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 15 }) : null, /* @__PURE__ */ MatrUI.createElement("span", null, status.text || "设置自动保存到本机")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: installing.current, onClick: close }, "完成")));
+    )), rt?.found ? /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-paths" }, /* @__PURE__ */ MatrUI.createElement("span", null, "引擎目录"), /* @__PURE__ */ MatrUI.createElement("code", null, rt.root), /* @__PURE__ */ MatrUI.createElement("span", null, "Python"), /* @__PURE__ */ MatrUI.createElement("code", null, rt.python)) : /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-warning" }, rt?.message || "正在查找 ComfyUI 和 CUDA 版 PyTorch…"), /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-trust" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), "验证和生成会执行上述 Python 环境中的 ComfyUI，请只使用可信安装目录。"), /* @__PURE__ */ MatrUI.createElement(Environment, { ...environment, busy: locked }), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, "低显存模式", /* @__PURE__ */ MatrUI.createElement("small", null, "减小生图时的显存占用，生视频时自动启用")), /* @__PURE__ */ MatrUI.createElement(Switch, { label: "低显存模式", value: options.lowMemory, set: (lowMemory) => change({ lowMemory }) })), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, "完成后自动释放显存", /* @__PURE__ */ MatrUI.createElement("small", null, loaded ? "本地引擎已加载" : "当前未驻留模型", " · 关闭后可复用推理进程")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: !loaded || locked, onClick: () => perform("正在释放显存…", release) }, "释放显存"), /* @__PURE__ */ MatrUI.createElement(Switch, { label: "完成后自动释放显存", value: options.autoRelease, set: (autoRelease) => change({ autoRelease }) }))), tab === "models" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement(HardDrive, { size: 17 }), /* @__PURE__ */ MatrUI.createElement("h3", null, "已索引 ", models.filter((m) => !m.example).length, " 个本地模型"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: locked || !rt?.found, onClick: () => perform("正在扫描引擎模型目录…", scan) }, /* @__PURE__ */ MatrUI.createElement(Scan, { size: 15 }), "重新扫描")), mode === "video" && /* @__PURE__ */ MatrUI.createElement("label", { className: "cfg-field" }, /* @__PURE__ */ MatrUI.createElement("span", null, "视频系列"), /* @__PURE__ */ MatrUI.createElement("select", { disabled: locked, value: options.videoFamily, onChange: (e) => change({ videoFamily: e.target.value }) }, /* @__PURE__ */ MatrUI.createElement("option", { value: "auto" }, "自动匹配", options.videoFamily === "auto" && base ? " · " + family : ""), /* @__PURE__ */ MatrUI.createElement("option", { value: "minimax" }, "MiniMax H3"), /* @__PURE__ */ MatrUI.createElement("option", { value: "wan" }, "Wan 2.1"))), /* @__PURE__ */ MatrUI.createElement(Companions, { ...{ mode, base, models, options, change, downloads, onBusy }, busy: busy || pending2 || environment.busy || packing }), /* @__PURE__ */ MatrUI.createElement("h3", null, "手动选择本地组件"), mode === "image" ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, component("图像 VAE", "imageVae"), component("CLIP-L", "clipL"), imageFamily(base, options) === "sdxl" && component("CLIP-G", "clipG")) : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, component("视频 VAE", h3 ? "h3Vae" : "wanVae"), component("文本编码器", h3 ? "h3Encoder" : "wanEncoder"), /* @__PURE__ */ MatrUI.createElement("div", { className: "note" }, h3 ? "MiniMax H3 生成 24 fps 静音视频，仅使用正向提示词。请关闭所有 LoRA，宽高自动对齐到 32 的倍数。" : "Wan 2.1 支持正向、负向提示词和多组 LoRA，宽高自动对齐到 16 的倍数。"))), tab === "canvas" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("h3", null, "画布与保存"), [["dots", "显示画布点阵"], ["map", "显示小地图"], ["save", "在本机自动保存工作流"]].map(([key, label]) => /* @__PURE__ */ MatrUI.createElement("div", { key, className: "cfg-row" }, label, /* @__PURE__ */ MatrUI.createElement(Switch, { value: prefs[key], set: () => toggle(key), label }))), /* @__PURE__ */ MatrUI.createElement("h3", null, "云端算力"), /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, "Matr Verse", /* @__PURE__ */ MatrUI.createElement("small", null, "连接工作区，选择云端模板并管理任务")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cloud2 }, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 16 }), "配置云端算力"))), tab === "updates" && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-row" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement("h3", null, "Matr Studio ", version && "v" + version), /* @__PURE__ */ MatrUI.createElement("small", null, "Windows x64 · 稳定版")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn " + (!update?.available ? "primary" : ""), disabled: pending2, onClick: check }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 15 }), "检查更新")), update?.available && /* @__PURE__ */ MatrUI.createElement("section", { className: "cfg-release" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "cfg-line" }, /* @__PURE__ */ MatrUI.createElement("h3", null, "可升级至 v", update.version), /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, formatSize(update.bytes))), /* @__PURE__ */ MatrUI.createElement("p", null, update.notes), /* @__PURE__ */ MatrUI.createElement("small", null, "请先保存工作流。确认后将下载并校验安装包，退出客户端并启动安装程序。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: locked || downloading(downloads.transfer), onClick: () => install(update) }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 15 }), "确认下载并安装 v", update.version)), /* @__PURE__ */ MatrUI.createElement("p", { className: "cfg-trust" }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 15 }), "更新清单使用 Ed25519 签名，安装前会核对文件大小和 SHA-256。"), /* @__PURE__ */ MatrUI.createElement("p", { className: "note" }, "默认从 GitHub 公开仓库 XiaoZhengRS/Matr-Studio 获取稳定版，无需登录或安装 Git。可通过 MATR_UPDATE_FEED 指定其他更新源。"))), /* @__PURE__ */ MatrUI.createElement("div", { className: "modal-foot cfg-foot" }, /* @__PURE__ */ MatrUI.createElement("div", { role: "status", className: status.error ? "cfg-warning" : status.text ? "cfg-result" : "hint" }, pending2 ? /* @__PURE__ */ MatrUI.createElement("i", null) : status.error ? /* @__PURE__ */ MatrUI.createElement(Info, { size: 15 }) : status.text ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 15 }) : null, /* @__PURE__ */ MatrUI.createElement("span", null, status.text || "设置自动保存到本机")), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: installing.current, onClick: close }, "完成")));
   }
 
   // src/web/main.tsx
@@ -1838,6 +2140,12 @@
     const [showSide, sidebar] = useState(innerWidth >= 1170);
     const [find, search] = useState(0);
     const [dialog, open] = useState(null);
+    const baseId = flow.nodes.find((n) => n.data.kind === "model")?.data.model;
+    const selectedBase = models.find((m) => m.id === baseId);
+    const environment = useEnvironment(options.device, dialog === "settings" || dialog === "components", rt?.root, async () => {
+      await detect();
+      await refreshStatus();
+    });
     const [menu, popup] = useState();
     const [toastMsg, say] = useState("");
     const [request, catalog] = useState({ kind: "all" });
@@ -2071,7 +2379,7 @@
     };
     const chosen = flow.nodes.find((n) => n.id === request.node);
     const used = [...project.image.nodes, ...project.video.nodes].flatMap((n) => [n.data.model || "", ...(n.data.layers || []).map((l) => l.model)]);
-    used.push(options.imageVae, options.h3Encoder, options.h3Vae, options.wanVae, options.wanEncoder);
+    used.push(options.clipL, options.clipG, options.imageVae, options.h3Encoder, options.h3Vae, options.wanVae, options.wanEncoder);
     function apply(m) {
       if (!m.filename.toLowerCase().endsWith(".safetensors")) return toast("当前仅支持使用 safetensors 权重推理");
       if (mode === "video" && h3 && m.kind === "lora") return toast("MiniMax H3 暂不支持 LoRA，请选择 Wan 2.1");
@@ -2081,8 +2389,8 @@
         toast("已在推理设置中选用 " + m.name);
         return;
       }
-      if (m.kind === "checkpoint" && mode === "image" && m.component === "diffusion_model")
-        return toast("生图需要含 CLIP 和 VAE 的 SD 1.x 或 SDXL 整合底模");
+      if (m.kind === "checkpoint" && mode === "image" && /^(MiniMax|Wan )/.test(m.family))
+        return toast("视频模型请切换到生视频工作流");
       if (m.kind === "checkpoint" && mode === "video" && ["SD 1.5", "SDXL", "Wan 2.2"].includes(m.family))
         return toast("请选择 MiniMax H3 或 Wan 2.1 文生视频底模");
       const item = chosen || flow.nodes.find((n) => n.data.kind === (m.kind === "vae" ? "vae" : "model"));
@@ -2101,6 +2409,13 @@
         if (m.kind === "checkpoint" && mode === "video" && ["MiniMax H3", "Wan 2.1"].includes(m.family))
           setOptions((p) => ({ ...p, videoFamily: "auto" }));
       } else add(m.kind === "vae" ? "vae" : "model", void 0, { model: m.id });
+      if (m.kind === "checkpoint" && base?.id !== m.id) {
+        if (mode === "image") setOptions((p) => ({ ...p, imageFamily: "auto", imageLayout: "auto", imageVae: "", clipL: "", clipG: "" }));
+        if (mode === "video" || m.component === "diffusion_model") {
+          open("components");
+          return;
+        }
+      }
       close();
       if (mismatch) {
         toast(`LoRA 系列为 ${m.family}，当前底模为 ${base.family}，请核对兼容性`);
@@ -2132,12 +2447,17 @@
     }
     async function launch(confirmed = false) {
       if (!flow.nodes.length) return toast("请先添加节点");
-      if (!rt?.found || !card || !gpu?.available) {
+      if (environment.busy || !rt?.found || !card || !gpu?.available) {
         open("settings");
         return;
       }
       const start = { mode, id: uid(), flow: slim(flow), time: Date.now(), status: "done", demo: false };
-      const args = parameters(mode, models, options, h3);
+      const args = parameters(mode, models, options, h3, selectedBase);
+      if ("imageFamily" in args && (args.imageSplit && (!args.vae || !args.clipL) || args.imageFamily === "sdxl" && !!args.clipL !== !!args.clipG)) {
+        open("components");
+        setTimeout(() => toast("请先配齐底模所需的 VAE 和文本编码器"), 100);
+        return;
+      }
       start.inference = { ...options };
       if (mode === "video" && "textEncoder" in args) {
         start.inference.videoFamily = args.videoFamily;
@@ -2236,7 +2556,7 @@
         toast("已恢复示例，可撤销");
       } },
       { label: "新建空白工作流", icon: FilePlus2, run: () => load(mode, { name: "未命名工作流", nodes: [], edges: [] }) }
-    ]) }, /* @__PURE__ */ MatrUI.createElement(Workflow, { size: 17 }), /* @__PURE__ */ MatrUI.createElement("strong", null, flow.name), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 14 })), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("button", { className: "tool", title: "打开工作流 (Ctrl+O)", onClick: () => importFile() }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "打开")), /* @__PURE__ */ MatrUI.createElement("button", { className: "tool", title: "保存至本机 (Ctrl+S)", onClick: () => save() }, /* @__PURE__ */ MatrUI.createElement(Save, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "保存")), /* @__PURE__ */ MatrUI.createElement("button", { className: "tool", title: "导出 JSON", onClick: exportFile }, /* @__PURE__ */ MatrUI.createElement(FileDown, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "导出")), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "撤销 (Ctrl+Z)", disabled: !undo.current.length, onClick: () => revert() }, /* @__PURE__ */ MatrUI.createElement(Undo2, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "重做 (Ctrl+Y)", disabled: !redo.current.length, onClick: () => revert(true) }, /* @__PURE__ */ MatrUI.createElement(Redo2, { size: 17 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "tabs" }, /* @__PURE__ */ MatrUI.createElement("button", { className: mode === "image" ? "chosen" : "", onClick: () => switchMode("image") }, /* @__PURE__ */ MatrUI.createElement(Image, { size: 16 }), "生图"), /* @__PURE__ */ MatrUI.createElement("button", { className: mode === "video" ? "chosen" : "", onClick: () => switchMode("video") }, /* @__PURE__ */ MatrUI.createElement(Film, { size: 16 }), "生视频")), /* @__PURE__ */ MatrUI.createElement("div", { className: "run-zone" }, loaded && !task && !testing ? /* @__PURE__ */ MatrUI.createElement("button", { className: "queue", title: "释放本地模型和显存", onClick: () => release().then(toast).catch(report) }, /* @__PURE__ */ MatrUI.createElement(Monitor, { size: 16 }), "释放显存") : /* @__PURE__ */ MatrUI.createElement("button", { className: "queue", title: "推理设置", onClick: () => open("settings") }, /* @__PURE__ */ MatrUI.createElement(Settings2, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "推理设置")), /* @__PURE__ */ MatrUI.createElement("button", { className: "queue queue-counter", title: "任务记录", onClick: () => open("history") }, /* @__PURE__ */ MatrUI.createElement(ListVideo, { size: 17 }), /* @__PURE__ */ MatrUI.createElement("span", null, "任务队列"), /* @__PURE__ */ MatrUI.createElement("b", null, task ? 1 : 0)), /* @__PURE__ */ MatrUI.createElement("div", { className: "run " + (task ? "stop" : "") }, /* @__PURE__ */ MatrUI.createElement("button", { disabled: testing, title: task ? "停止推理并释放显存" : "运行工作流 (Ctrl+Enter)", onClick: run }, task ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement(Square, { size: 13, fill: "currentColor" }), "停止 ", progress, "%") : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement(Play, { size: 14, fill: "currentColor" }), testing ? "检测中" : engine === "local" ? "运行" : "云端任务")), /* @__PURE__ */ MatrUI.createElement("button", { title: "运行方式", onClick: (e) => pop(e, [
+    ]) }, /* @__PURE__ */ MatrUI.createElement(Workflow, { size: 17 }), /* @__PURE__ */ MatrUI.createElement("strong", null, flow.name), /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 14 })), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("button", { className: "tool", title: "打开工作流 (Ctrl+O)", onClick: () => importFile() }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "打开")), /* @__PURE__ */ MatrUI.createElement("button", { className: "tool", title: "保存至本机 (Ctrl+S)", onClick: () => save() }, /* @__PURE__ */ MatrUI.createElement(Save, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "保存")), /* @__PURE__ */ MatrUI.createElement("button", { className: "tool", title: "导出 JSON", onClick: exportFile }, /* @__PURE__ */ MatrUI.createElement(FileDown, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, "导出")), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "撤销 (Ctrl+Z)", disabled: !undo.current.length, onClick: () => revert() }, /* @__PURE__ */ MatrUI.createElement(Undo2, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "重做 (Ctrl+Y)", disabled: !redo.current.length, onClick: () => revert(true) }, /* @__PURE__ */ MatrUI.createElement(Redo2, { size: 17 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "tabs" }, /* @__PURE__ */ MatrUI.createElement("button", { className: mode === "image" ? "chosen" : "", onClick: () => switchMode("image") }, /* @__PURE__ */ MatrUI.createElement(Image, { size: 16 }), "生图"), /* @__PURE__ */ MatrUI.createElement("button", { className: mode === "video" ? "chosen" : "", onClick: () => switchMode("video") }, /* @__PURE__ */ MatrUI.createElement(Film, { size: 16 }), "生视频")), /* @__PURE__ */ MatrUI.createElement("div", { className: "run-zone" }, loaded && !task && !testing ? /* @__PURE__ */ MatrUI.createElement("button", { className: "queue", title: "释放本地模型和显存", onClick: () => release().then(toast).catch(report) }, /* @__PURE__ */ MatrUI.createElement(Monitor, { size: 16 }), "释放显存") : /* @__PURE__ */ MatrUI.createElement("button", { className: "queue", title: "推理设置", onClick: () => open("settings") }, /* @__PURE__ */ MatrUI.createElement(Settings2, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("span", null, environment.busy ? "配置中…" : rt && !rt.found ? "安装推理环境" : "推理设置")), /* @__PURE__ */ MatrUI.createElement("button", { className: "queue queue-counter", title: "任务记录", onClick: () => open("history") }, /* @__PURE__ */ MatrUI.createElement(ListVideo, { size: 17 }), /* @__PURE__ */ MatrUI.createElement("span", null, "任务队列"), /* @__PURE__ */ MatrUI.createElement("b", null, task ? 1 : 0)), /* @__PURE__ */ MatrUI.createElement("div", { className: "run " + (task ? "stop" : "") }, /* @__PURE__ */ MatrUI.createElement("button", { disabled: testing, title: task ? "停止推理并释放显存" : "运行工作流 (Ctrl+Enter)", onClick: run }, task ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement(Square, { size: 13, fill: "currentColor" }), "停止 ", progress, "%") : /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement(Play, { size: 14, fill: "currentColor" }), testing ? "检测中" : engine === "local" ? "运行" : "云端任务")), /* @__PURE__ */ MatrUI.createElement("button", { title: "运行方式", onClick: (e) => pop(e, [
       { label: "本地算力", icon: Monitor, checked: engine === "local", run: local },
       { label: "Matr Verse 云端算力", icon: Cloud, checked: engine === "cloud", run: () => open("cloud") }
     ]) }, /* @__PURE__ */ MatrUI.createElement(ChevronDown, { size: 15 }))))), /* @__PURE__ */ MatrUI.createElement(
@@ -2294,7 +2614,7 @@
       } else {
         if (j.inference) {
           const cfg = j.inference;
-          setOptions((p) => j.mode === "image" ? { ...p, imageVae: cfg.imageVae } : { ...p, videoFamily: cfg.videoFamily, h3Vae: cfg.h3Vae, h3Encoder: cfg.h3Encoder, wanVae: cfg.wanVae, wanEncoder: cfg.wanEncoder });
+          setOptions((p) => j.mode === "image" ? { ...p, imageVae: cfg.imageVae, imageFamily: cfg.imageFamily || "auto", imageLayout: cfg.imageLayout || "auto", clipL: cfg.clipL || "", clipG: cfg.clipG || "" } : { ...p, videoFamily: cfg.videoFamily, h3Vae: cfg.h3Vae, h3Encoder: cfg.h3Encoder, wanVae: cfg.wanVae, wanEncoder: cfg.wanEncoder });
         }
         local();
       }
@@ -2320,6 +2640,10 @@
     } }, "确认并运行"))), (dialog === "settings" || dialog === "components") && /* @__PURE__ */ MatrUI.createElement(
       Settings,
       {
+        mode,
+        base: selectedBase,
+        downloads,
+        environment,
         initialTab: dialog === "components" ? "models" : "local",
         rt,
         gpu,

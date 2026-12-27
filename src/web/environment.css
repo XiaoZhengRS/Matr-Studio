@@ -1,0 +1,27 @@
+.env-setup {
+  margin:11px 0 14px;padding:10px 14px;border-radius:10px;
+  background:#f6f9ff;border:1px solid #dbe7fa;color:#586d8b;font-size:12px;
+  font-variant-numeric:tabular-nums
+}
+.env-row,.env-row h3,.env-choose,.env-installed,.env-detail {display:flex;align-items:center;gap:8px}
+.env-setup h3 {font-size:13px;color:#243e66}
+.env-setup h3 svg,.env-choose,.env-activity strong,.env-activity b {color:var(--blue)}
+.env-setup p {margin:4px 0}
+.env-setup .env-space {color:#3d5477}
+.env-location {gap:10px;min-height:22px;margin-top:5px}
+.env-location code {
+  min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font:12px/1.5 Consolas,monospace;color:#344e72;user-select:text
+}
+.env-choose,.env-installed {gap:5px;font-weight:600}
+.env-choose {height:24px}
+.env-choose:hover:not(:disabled) {color:#1449be}
+.env-installed {color:#087854}
+.env-activity {margin-top:5px}
+.env-activity progress {display:block;width:100%;height:5px;margin:7px 0;accent-color:var(--blue)}
+.env-activity progress::-webkit-progress-bar {border-radius:5px;background:#dce7fb}
+.env-activity progress::-webkit-progress-value {border-radius:5px;background:var(--blue);transition:width .25s}
+.env-setup[data-state=paused] progress::-webkit-progress-value {background:#8093b2}
+.env-detail {align-items:flex-start;gap:6px;margin-top:6px;overflow-wrap:anywhere;user-select:text}
+.env-detail svg {margin-top:2px}
+.env-detail.warn {color:#a94927}

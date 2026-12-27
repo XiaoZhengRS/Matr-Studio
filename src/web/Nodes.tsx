@@ -45,7 +45,7 @@ function Sockets({inputs=[],outputs=[],simple=false}:{inputs?:Signal[];outputs?:
   </div>
 }
 function Models({id,data}:{id:string;data:Inputs}){
-  const {models,pick,update,h3,mode,settings}=useStudio()
+  const {models,pick,update,h3,settings}=useStudio()
   const model=models.find(m=>m.id===data.model)
   const layers=data.layers??[]
   const activeLayers=layers.filter(l=>l.enabled&&l.weight!==0).length
@@ -64,8 +64,8 @@ function Models({id,data}:{id:string;data:Inputs}){
         <small>{model?<><span>{model.family}</span>{formatSize(model.size)}</>:'打开模型库'}</small></div>
         <ChevronDown size={16}/>
       </button>}
-      {mode==='video'&&data.kind==='model'&&<button className="video-weights" onClick={settings} title="选择视频模型系列、文本编码器和 VAE">
-        <Settings2 size={15}/>文本编码器与 VAE<ChevronRight className="push" size={15}/>
+      {data.kind==='model'&&<button className="video-weights" onClick={settings} title="选择模型系列，一键下载文本编码器和 VAE">
+        <Settings2 size={15}/>配套下载 · 编码器与 VAE<ChevronRight className="push" size={15}/>
       </button>}
       {data.kind!=='vae'&&(h3?<div className="h3-layers">
         <Layers size={15}/>H3 工作流不支持 LoRA

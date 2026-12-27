@@ -100,7 +100,7 @@ fn wrapper(dir: &Path) -> bool {
     })
 }
 
-fn installed(root: &Path, selected: Option<&Path>) -> Option<Runtime> {
+pub(crate) fn installed(root: &Path, selected: Option<&Path>) -> Option<Runtime> {
     if !root.is_absolute()
         || !root.join("main.py").is_file()
         || !root.join("folder_paths.py").is_file()
@@ -286,12 +286,17 @@ pub fn choose() -> Result<Option<Runtime>, String> {
     };
     let runtime = locate(&folder, setting("MATR_COMFY_PYTHON").as_deref())
         .ok_or("找不到 ComfyUI 主程序或带 CUDA 版 PyTorch 的 Python，请检查安装目录")?;
+    save(&runtime)?;
+    Ok(Some(runtime))
+}
+
+pub(crate) fn save(runtime: &Runtime) -> Result<(), String> {
     let config = config_path()?;
     fs::create_dir_all(config.parent().unwrap()).map_err(|e| format!("无法创建配置目录。{e}"))?;
     let data = json!({"root":runtime.root,"python":runtime.python});
     crate::storage::atomic_write(&config, data.to_string().as_bytes())
         .map_err(|e| format!("无法保存引擎配置。{e}"))?;
-    Ok(Some(runtime))
+    Ok(())
 }
 
 #[cfg(test)]

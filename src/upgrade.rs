@@ -1,6 +1,6 @@
 //! A stable, user-confirmed updater. The client contains only a verification key.
-//! The default source is the private repository's dedicated updates branch.
-//! An HTTPS CDN can serve exactly the same two files via MATR_UPDATE_FEED.
+//! The default source is the public GitHub updates branch, accessible without Git.
+//! MATR_UPDATE_FEED selects an HTTPS mirror or explicitly opts into private Git.
 use base64::{Engine, engine::general_purpose::STANDARD as B64};
 use ring::{
     digest::{self, SHA256},
@@ -22,13 +22,15 @@ use std::{
     process::{Command, Stdio},
     sync::Mutex,
     thread,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW,
 };
 
-pub const DEFAULT_FEED: &str = "https://code.matrcloud.com/matrix-cloud-create/matr-studio.git";
+pub const DEFAULT_FEED: &str =
+    "https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/latest.json";
+const PRIVATE_REPO: &str = "https://code.matrcloud.com/matrix-cloud-create/matr-studio.git";
 const BRANCH: &str = "refs/heads/updates";
 const PUBLIC: &str = include_str!("../ui/update-public.key");
 const MAX_MANIFEST: u64 = 64 * 1024;
@@ -194,8 +196,8 @@ impl GitSource {
             dir: staging()?,
         };
         source.run(&["init", "--quiet", "--bare", "--template=", "."], None)?;
-        source.run(&["remote", "add", "origin", DEFAULT_FEED], None)?;
-        if source.text(&["ls-remote", "--get-url", "origin"])? != DEFAULT_FEED {
+        source.run(&["remote", "add", "origin", PRIVATE_REPO], None)?;
+        if source.text(&["ls-remote", "--get-url", "origin"])? != PRIVATE_REPO {
             return Err("更新仓库地址被重写，已停止检查".into());
         }
         source.run(&["config", "remote.origin.promisor", "true"], None)?;
@@ -303,6 +305,15 @@ enum Source {
     Https(String),
 }
 
+fn configured_source(setting: &str) -> Result<Source> {
+    // Git can invoke local credential helpers. Never enter it on a public feed error.
+    match setting.trim() {
+        "private" => GitSource::open().map(Source::Git),
+        "" => https_root(DEFAULT_FEED).map(Source::Https),
+        feed => https_root(feed).map(Source::Https),
+    }
+}
+
 fn https_root(feed: &str) -> Result<String> {
     let root = feed
         .strip_suffix("latest.json")
@@ -322,7 +333,9 @@ fn https_root(feed: &str) -> Result<String> {
 }
 
 fn http_fetch(base: &str, name: &str, limit: u64, mut dest: impl Write) -> Result<()> {
-    let response = ureq::AgentBuilder::new()
+    let url = format!("{base}{name}");
+    let public = DEFAULT_FEED.strip_suffix("latest.json") == Some(base);
+    let agent = ureq::AgentBuilder::new()
         .redirects(0)
         .https_only(true)
         .timeout_connect(Duration::from_secs(10))
@@ -331,11 +344,33 @@ fn http_fetch(base: &str, name: &str, limit: u64, mut dest: impl Write) -> Resul
         } else {
             300
         }))
-        .build()
-        .get(&format!("{base}{name}"))
-        .set("Cache-Control", "no-cache")
-        .call()
-        .map_err(|_| "HTTPS 更新请求失败，请检查地址、证书和网络")?;
+        .build();
+    let mut attempts = 0;
+    let response = loop {
+        // Refresh the mutable manifest, and tolerate transient GitHub CDN failures
+        // before writing any bytes. Never send custom feed URLs to another host.
+        let target = if public && (name == "latest.json" || attempts > 0) {
+            let now = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap_or_default();
+            format!("{url}?check={}", now.as_millis())
+        } else {
+            url.clone()
+        };
+        match agent.get(&target).set("Cache-Control", "no-cache").call() {
+            Ok(response) => break response,
+            Err(ureq::Error::Status(500..=599, _) | ureq::Error::Transport(_))
+                if public && attempts < 2 =>
+            {
+                attempts += 1;
+                thread::sleep(Duration::from_millis(500 * attempts));
+            }
+            Err(ureq::Error::Status(code, _)) => {
+                return Err(format!("更新站请求失败（HTTP {code}），请稍后重试"));
+            }
+            Err(_) => return Err("HTTPS 更新请求失败，请检查地址、证书和网络".into()),
+        }
+    };
     if response.status() != 200
         || response
             .header("Content-Length")
@@ -352,23 +387,18 @@ fn http_fetch(base: &str, name: &str, limit: u64, mut dest: impl Write) -> Resul
 
 fn retrieve() -> Result<(Source, Verified)> {
     let mut data = vec![];
-    let source = match env::var("MATR_UPDATE_FEED") {
-        Ok(feed) if !feed.trim().is_empty() => {
-            let root = https_root(&feed)?;
-            http_fetch(&root, "latest.json", MAX_MANIFEST, &mut data)?;
-            Source::Https(root)
-        }
-        _ => {
-            let git = GitSource::open()?;
+    let source = configured_source(&env::var("MATR_UPDATE_FEED").unwrap_or_default())?;
+    match &source {
+        Source::Https(root) => http_fetch(root, "latest.json", MAX_MANIFEST, &mut data)?,
+        Source::Git(git) => {
             let mut file = File::create_new(git.dir.join("manifest.tmp")).map_err(io_err)?;
             git.blob("latest.json", MAX_MANIFEST, &file)?;
             file.rewind().map_err(io_err)?;
             file.take(MAX_MANIFEST + 1)
                 .read_to_end(&mut data)
                 .map_err(io_err)?;
-            Source::Git(git)
         }
-    };
+    }
     let key = B64.decode(PUBLIC.trim()).map_err(|_| "内置更新公钥无效")?;
     Ok((source, verify_manifest(&data, &key, CURRENT)?))
 }
@@ -559,6 +589,25 @@ mod tests {
         assert!(verify_installer(&mut Cursor::new([4; 1024]), &release).is_err());
     }
     #[test]
+    fn public_github_by_default_without_git_or_credentials() {
+        for setting in ["", "   "] {
+            let Source::Https(root) = configured_source(setting).unwrap() else {
+                panic!("default updater must not require Git");
+            };
+            assert_eq!(
+                root,
+                "https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/"
+            );
+            assert_eq!(format!("{root}latest.json"), DEFAULT_FEED);
+        }
+        assert!(matches!(
+            configured_source("https://cdn.example/app/latest.json"),
+            Ok(Source::Https(root)) if root == "https://cdn.example/app/"
+        ));
+        assert!(configured_source("private-invalid").is_err());
+        assert!(configured_source(PRIVATE_REPO).is_err());
+    }
+    #[test]
     fn accepts_only_secure_cdn_locations() {
         assert_eq!(
             https_root("https://cdn.example/app/latest.json").unwrap(),
@@ -582,11 +631,11 @@ mod tests {
         let git = GitSource { binary, dir };
         git.run(&["init", "--bare", "--quiet", "--template=", "."], None)
             .unwrap();
-        git.run(&["remote", "add", "origin", DEFAULT_FEED], None)
+        git.run(&["remote", "add", "origin", PRIVATE_REPO], None)
             .unwrap();
         assert_eq!(
             git.text(&["ls-remote", "--get-url", "origin"]).unwrap(),
-            DEFAULT_FEED
+            PRIVATE_REPO
         );
         assert_eq!(
             git.text(&["rev-parse", "--is-bare-repository"]).unwrap(),

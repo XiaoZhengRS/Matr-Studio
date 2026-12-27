@@ -1,6 +1,6 @@
 [package]
 name = "matr-studio"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 description = "Matr Studio desktop workspace for image and video generation"
 publish = false
@@ -17,6 +17,7 @@ ring = "0.17.14"
 base64 = "0.22"
 semver = "1"
 url = "2"
+sevenz-rust2 = { version = "0.30.0", default-features = false }
 
 [profile.release]
 strip = "symbols"

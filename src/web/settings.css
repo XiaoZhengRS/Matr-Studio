@@ -5,7 +5,7 @@
 .cfg-tabs button {height:47px;position:relative;gap:7px;color:#596a82;font-weight:600}
 .cfg-tabs button[aria-pressed=true],.cfg-tabs button:hover:not(:disabled) {color:var(--blue)}
 .cfg-tabs button[aria-pressed=true]:after {content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:currentColor}
-.cfg-body {height:466px;padding:17px 24px 13px;overflow:auto}
+.cfg-body {height:clamp(400px,65vh,604px);padding:17px 24px 13px;overflow:auto}
 .cfg-body h3 {font-size:14px;font-weight:700;color:#202f49}
 .cfg-body>h3:not(:first-child) {margin-top:24px;margin-bottom:6px}
 .cfg-body .btn {height:32px;padding:0 11px;font-size:12.5px}

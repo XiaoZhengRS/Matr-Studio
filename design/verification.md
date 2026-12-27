@@ -1,6 +1,13 @@
-# Matr Studio 0.3.0 验证清单
+# Matr Studio 0.4.0 验证清单
 
 以下是复现步骤与预期结果。记录受测版本、显卡、驱动、模型系列和实际输出规格，分别标记通过、失败或缺少条件的项目。请使用独立测试账户或测试环境，避免覆盖日常工作流。
+
+## 首次安装与配套下载
+
+1. 在独立测试用户环境中隐藏系统 Python，确保找不到已配置引擎。打开 **本地推理**，检查安装目录、剩余磁盘、驱动和所选安装包。暂停下载，关闭设置，重新打开并继续。确认安装完成后显示独立 Python、ComfyUI 和 CUDA 版 PyTorch。
+2. 在测试目录放入同长度但内容损坏的缓存包，校验失败后应丢弃损坏缓存，不能执行包内程序。模拟无兼容显卡、空间不足、已有路径覆盖、CUDA 启动失败等情况，旧引擎配置应保留。
+3. 分别选择 SD 1.5、SDXL、Wan 2.1、MiniMax H3。核对整合与分体模式、组件规格、大小和已安装状态。分别测试两种来源、取消和恢复、无效令牌、复用已下载文件和重启后绑定。SDXL 的两套 CLIP 需配对。受限模型必须有访问权限。
+4. 联网检查可运行 `cargo test --release --locked components::tests::public_component_metadata -- --ignored` 和 `cargo test --release --locked provision::tests::resume_from_github -- --ignored`。完整安装测试仅限仓库 `tmp` 内的隔离 `LOCALAPPDATA` 且 `MATR_TEST_INSTALL=1`，会下载约 1.8 GiB 并启动引擎。
 
 ## 默认自动化检查
 
@@ -75,9 +82,9 @@ cargo test --release --locked --bin matr-studio real_tests::generate_video -- --
 - **免计费检查**　在两种模式打开 **云端算力**，查看请求 JSON，核对 `poster.ad` 和 `promo.video` 的字段，确保没有本地路径、采样参数或 LoRA。保存草稿、关闭和切回本地均不应触发新任务。
 - **可选服务联调**　仅在获授权的部署环境和预算内按 [Matr Verse 操作说明](matr-verse.md) 验证提交、断线恢复、分步审核、取消和下载。用服务端记录核对重试复用同一请求编号。不要将密钥、带签名的下载地址或个人提示词写入测试报告。
 - **安装与卸载**　在独立 Windows 测试账户安装，验证启动、快捷方式、卸载入口。保存测试工作流和作品后覆盖升级，确认数据保留。卸载后检查主程序与快捷方式移除，模型和创作数据仍在。
-- **在线升级**　默认通道需 Git for Windows 和私有仓库读取权限，也可设置 `MATR_UPDATE_FEED` 指向以 `/latest.json` 结尾的 HTTPS 清单地址。点击 **设置 → 在线升级 → 检查更新**。同版本不应要求安装，旧版本应显示版本、大小和说明。仅在测试账户确认安装后检查重新启动、版本变化及旧数据。
+- **在线升级**　默认通道通过公开 HTTPS 获取清单，在未安装 Git 且无私仓权限的环境检查。另以 `MATR_UPDATE_FEED=private` 回归有权限的 Git 通道。点击 **设置 → 在线升级 → 检查更新**。同版本不应要求安装，旧版本应显示版本、大小和说明。仅在测试账户确认安装后检查重新启动、版本变化及旧数据。
 
-当发布通道与当前源码版本一致时，可单独下载并校验发布包。以下命令会联网，验证 Ed25519 清单签名、版本、文件长度及 SHA-256，不启动安装程序。
+先用 `.\scripts\verify-sync.ps1 -WaitSeconds 360` 检查私仓和 GitHub 的 `main`、`updates` 是否一致。当发布通道与当前源码版本一致时，可单独下载并校验发布包。以下命令会联网，验证 Ed25519 清单签名、版本、文件长度及 SHA-256，不启动安装程序。
 
 ```powershell
 cargo test --release --locked --bin matr-studio upgrade::tests::verify_published_release -- --ignored --exact --nocapture

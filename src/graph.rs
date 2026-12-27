@@ -288,6 +288,44 @@ impl<'a> Plan<'a> {
     }
 }
 
+/// Build one encoder for the sampler's base model. Both LoRA layers and raw
+/// prompt branches must see this output in place of the checkpoint's CLIP.
+fn image_encoder(options: &Value, split: bool, model: &mut Resolver<'_>) -> Result<Option<Value>> {
+    let optional = |key: &str| match &options[key] {
+        Value::Null => Ok(None),
+        Value::String(id) => Ok((!id.trim().is_empty()).then_some(id.as_str())),
+        _ => Err("图像文本编码器选项无效"),
+    };
+    let l = optional("clipL")?;
+    let g = optional("clipG")?;
+    if !split && l.is_none() && g.is_none() {
+        return Ok(None);
+    }
+    let l = l.ok_or("请选择配套的 CLIP-L 文本编码器")?;
+    let node = match options["imageFamily"].as_str() {
+        Some("sd15") => {
+            if g.is_some() {
+                return Err("SD 1.x 仅支持 CLIP-L，请取消 CLIP-G".into());
+            }
+            json!({"class_type":"CLIPLoader","inputs":{
+                "clip_name":model(l,"text_encoders")?,"type":"stable_diffusion","device":"default"
+            }})
+        }
+        Some("sdxl") => {
+            let g = g.ok_or("SDXL 需要同时选择 CLIP-L 和 CLIP-G 文本编码器")?;
+            if l == g {
+                return Err("SDXL 的 CLIP-L 和 CLIP-G 不能使用同一个文件".into());
+            }
+            json!({"class_type":"DualCLIPLoader","inputs":{
+                "clip_name1":model(l,"text_encoders")?,"clip_name2":model(g,"text_encoders")?,
+                "type":"sdxl","device":"default"
+            }})
+        }
+        _ => return Err("使用外置文本编码器时请选择 SD 1.x 或 SDXL".into()),
+    };
+    Ok(Some(node))
+}
+
 pub fn compile(
     flow: &Value,
     mode: &str,
@@ -313,17 +351,51 @@ pub fn compile(
     if width % 8 != 0 || height % 8 != 0 || width * height * batch > 16_777_216 {
         return Err("图像宽高应为 8 的倍数，批次总像素不能超过 16777216".into());
     }
+    let split = match &options["imageSplit"] {
+        Value::Null => false,
+        Value::Bool(enabled) => *enabled,
+        _ => return Err("图像模型加载模式无效".into()),
+    };
+    if split {
+        if plan
+            .loaders
+            .iter()
+            .filter(|op| matches!(op, Loader::Base(_)))
+            .count()
+            != 1
+        {
+            return Err("分体式图像模型只支持一个底模，请将模型和 CLIP 分支接至同一底模".into());
+        }
+        required(&options["vae"], "分体式图像模型配套的 VAE")?;
+    }
+    let mut base = plan.model;
+    while let Loader::Layer { model, .. } = plan.loaders[base] {
+        base = model;
+    }
     let mut graph = json!({});
-    let mut vaes: Vec<Value> = Vec::new();
+    let encoder = image_encoder(options, split, model)?;
+    let external_clip = encoder.is_some();
+    if let Some(node) = encoder {
+        graph["99"] = node;
+    }
     let link = |index: usize, port: usize| json!([(index + 1).to_string(), port]);
+    let clip_link = |index: usize| {
+        if external_clip && index == base {
+            json!(["99", 0])
+        } else {
+            link(index, 1)
+        }
+    };
     for (i, op) in plan.loaders.iter().enumerate() {
-        let (loader, vae) = match *op {
+        let loader = match *op {
+            Loader::Base(id) if split => {
+                json!({"class_type":"UNETLoader","inputs":{
+                    "unet_name":model(id,"diffusion_models")?,"weight_dtype":"default"
+                }})
+            }
             Loader::Base(id) => {
                 let name = model(id, "checkpoints")?;
-                (
-                    json!({"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":name}}),
-                    link(i, 2),
-                )
+                json!({"class_type":"CheckpointLoaderSimple","inputs":{"ckpt_name":name}})
             }
             Loader::Layer {
                 model: source,
@@ -332,30 +404,26 @@ pub fn compile(
                 weight,
             } => {
                 let name = model(id, "loras")?;
-                (
-                    json!({"class_type":"LoraLoader","inputs":{
-                        "model":link(source,0),"clip":link(clip,1),"lora_name":name,
-                        "strength_model":weight,"strength_clip":weight
-                    }}),
-                    vaes[source].clone(),
-                )
+                json!({"class_type":"LoraLoader","inputs":{
+                    "model":link(source,0),"clip":clip_link(clip),"lora_name":name,
+                    "strength_model":weight,"strength_clip":weight
+                }})
             }
         };
         graph[(i + 1).to_string()] = loader;
-        vaes.push(vae);
     }
     let vae = if let Some(id) = options["vae"].as_str().filter(|s| !s.is_empty()) {
         graph["100"] = json!({"class_type":"VAELoader","inputs":{"vae_name":model(id,"vae")?}});
         json!(["100", 0])
     } else {
-        vaes[plan.model].clone()
+        link(base, 2)
     };
     for (id, text, clip) in [
         ("101", plan.positive, plan.positive_clip),
         ("102", plan.negative, plan.negative_clip),
     ] {
         graph[id] =
-            json!({"class_type":"CLIPTextEncode","inputs":{"text":text,"clip":link(clip,1)}});
+            json!({"class_type":"CLIPTextEncode","inputs":{"text":text,"clip":clip_link(clip)}});
     }
     graph["103"] = json!({"class_type":"EmptyLatentImage","inputs":{"width":width,"height":height,"batch_size":batch}});
     let mut sampler = plan.sampler;
@@ -403,6 +471,108 @@ mod tests {
         compile(flow, "image", &Value::Null, "matr_123", &mut |id, _| {
             Ok(id.to_owned())
         })
+    }
+
+    fn image_with(flow: &Value, options: &Value) -> Result<Value> {
+        compile(flow, "image", options, "matr_123", &mut |id, group| {
+            Ok(format!("{group}/{id}"))
+        })
+    }
+
+    #[test]
+    fn split_sdxl_uses_dual_clip_before_stacked_loras() {
+        let opts =
+            json!({"imageFamily":"sdxl","imageSplit":true,"clipL":"l","clipG":"g","vae":"v"});
+        let graph = image_with(&example(), &opts).unwrap();
+        assert_eq!(
+            graph["1"],
+            json!({"class_type":"UNETLoader","inputs":{
+                "unet_name":"diffusion_models/base","weight_dtype":"default"
+            }})
+        );
+        assert_eq!(
+            graph["99"],
+            json!({"class_type":"DualCLIPLoader","inputs":{
+                "clip_name1":"text_encoders/l","clip_name2":"text_encoders/g","type":"sdxl","device":"default"
+            }})
+        );
+        assert_eq!(graph["2"]["inputs"]["clip"], json!(["99", 0]));
+        assert_eq!(graph["2"]["inputs"]["model"], json!(["1", 0]));
+        assert_eq!(graph["3"]["inputs"]["clip"], json!(["2", 1]));
+        assert_eq!(graph["101"]["inputs"]["clip"], json!(["3", 1]));
+        assert_eq!(graph["102"]["inputs"]["clip"], json!(["3", 1]));
+        assert_eq!(graph["104"]["inputs"]["model"], json!(["3", 0]));
+        assert_eq!(graph["100"]["inputs"]["vae_name"], "vae/v");
+        assert_eq!(graph["105"]["inputs"]["vae"], json!(["100", 0]));
+    }
+
+    #[test]
+    fn split_sd15_preserves_distinct_raw_and_adapted_clip_connections() {
+        let mut flow = example();
+        let layers = flow["nodes"][0]["data"]["layers"].take();
+        flow["nodes"][0]["data"]["layers"] = json!([]);
+        flow["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"mix","data":{"kind":"lora","layers":layers}}));
+        flow["edges"][0] = wire("mix", "s", "model");
+        flow["edges"][4] = wire("mix", "p", "clip");
+        flow["edges"]
+            .as_array_mut()
+            .unwrap()
+            .extend([wire("m", "mix", "model"), wire("m", "mix", "clip")]);
+        let opts = json!({"imageFamily":"sd15","imageSplit":true,"clipL":"l","vae":"v"});
+        let graph = image_with(&flow, &opts).unwrap();
+        assert_eq!(graph["99"]["class_type"], "CLIPLoader");
+        assert_eq!(graph["99"]["inputs"]["type"], "stable_diffusion");
+        assert_eq!(graph["99"]["inputs"]["clip_name"], "text_encoders/l");
+        assert_eq!(graph["2"]["inputs"]["clip"], json!(["99", 0]));
+        assert_eq!(graph["101"]["inputs"]["clip"], json!(["3", 1]));
+        assert_eq!(graph["102"]["inputs"]["clip"], json!(["99", 0]));
+    }
+
+    #[test]
+    fn checkpoint_clip_override_preserves_other_checkpoint_and_embedded_vae() {
+        let mut flow = example();
+        flow["edges"][5] = wire("unused", "n", "clip");
+        let opts = json!({"imageFamily":"sd15","imageSplit":false,"clipL":"l"});
+        let graph = image_with(&flow, &opts).unwrap();
+        assert_eq!(graph["1"]["class_type"], "CheckpointLoaderSimple");
+        assert_eq!(graph["1"]["inputs"]["ckpt_name"], "checkpoints/base");
+        assert_eq!(graph["2"]["inputs"]["clip"], json!(["99", 0]));
+        assert_eq!(graph["101"]["inputs"]["clip"], json!(["3", 1]));
+        assert_eq!(graph["102"]["inputs"]["clip"], json!(["4", 1]));
+        assert_eq!(graph["105"]["inputs"]["vae"], json!(["1", 2]));
+        assert_eq!(
+            image_with(&flow, &json!({"imageSplit":false,"clipL":"","clipG":""})).unwrap(),
+            image_with(&flow, &Value::Null).unwrap()
+        );
+    }
+
+    #[test]
+    fn rejects_incomplete_or_ambiguous_image_components_before_resolution() {
+        let mut flow = example();
+        let reject = |flow: &Value, opts: &Value| {
+            assert!(compile(flow, "image", opts, "matr_test", &mut |_, _| unreachable!()).is_err());
+        };
+        for opts in [
+            json!({"imageSplit":true,"imageFamily":"sd15","clipL":"l"}),
+            json!({"imageSplit":true,"imageFamily":"sd15","vae":"v"}),
+            json!({"imageSplit":true,"imageFamily":"sdxl","clipL":"l","vae":"v"}),
+            json!({"imageFamily":"sdxl","clipG":"g"}),
+            json!({"imageFamily":"sdxl","clipL":"l","clipG":"l"}),
+            json!({"imageFamily":"sd15","clipL":"l","clipG":"g"}),
+            json!({"imageFamily":"unknown","clipL":"l"}),
+            json!({"imageSplit":"false"}),
+            json!({"clipL":123}),
+        ] {
+            reject(&flow, &opts);
+        }
+        flow["edges"][5] = wire("unused", "n", "clip");
+        reject(
+            &flow,
+            &json!({"imageSplit":true,"imageFamily":"sd15","clipL":"l","vae":"v"}),
+        );
     }
 
     #[test]

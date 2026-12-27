@@ -52,24 +52,24 @@ fn check_pause() -> Result<()> {
         Ok(())
     }
 }
-fn data() -> Result<PathBuf> {
+pub(crate) fn data() -> Result<PathBuf> {
     env::var_os("LOCALAPPDATA")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .map(|p| p.join("Matr Studio"))
         .ok_or_else(|| "未找到本地数据目录".into())
 }
-fn disk_error(error: io::Error) -> String {
+pub(crate) fn disk_error(error: io::Error) -> String {
     format!("访问模型目录失败：{error}")
 }
-fn read_local(name: &str) -> Result<Value> {
+pub(crate) fn read_local(name: &str) -> Result<Value> {
     match fs::read(data()?.join(name)) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| "无法读取下载配置".into()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(Value::Null),
         Err(e) => Err(disk_error(e)),
     }
 }
-fn store(name: &str, value: &Value) -> Result<()> {
+pub(crate) fn store(name: &str, value: &Value) -> Result<()> {
     let dir = data()?;
     fs::create_dir_all(&dir).map_err(disk_error)?;
     storage::atomic_write(&dir.join(name), value.to_string().as_bytes()).map_err(disk_error)
@@ -79,7 +79,7 @@ const LAST: &str = "model-transfer.json";
 fn wide(path: &Path) -> Vec<u16> {
     path.as_os_str().encode_wide().chain(Some(0)).collect()
 }
-fn free_space(dir: &Path) -> Option<u64> {
+pub(crate) fn free_space(dir: &Path) -> Option<u64> {
     let mut bytes = 0;
     // SAFETY: the wide path is terminated and the output is a writable u64.
     let ok = unsafe {
@@ -92,7 +92,7 @@ fn free_space(dir: &Path) -> Option<u64> {
     };
     (ok != 0).then_some(bytes)
 }
-fn ensure_dir(path: &Path) -> Result<()> {
+pub(crate) fn ensure_dir(path: &Path) -> Result<()> {
     if !path.is_absolute() || path.as_os_str().encode_wide().any(|c| c == 0) {
         return Err("请选择本机模型目录".into());
     }
@@ -147,7 +147,7 @@ fn group(kind: &str) -> Result<&'static str> {
         _ => Err("请选择模型分类".into()),
     }
 }
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 fn file_name(provider: &str, file: &RemoteFile) -> Result<String> {
@@ -194,7 +194,7 @@ fn file_name(provider: &str, file: &RemoteFile) -> Result<String> {
         hex(&key.as_ref()[..8])
     ))
 }
-fn handle_file(path: &Path, partial: bool) -> Result<File> {
+pub(crate) fn handle_file(path: &Path, partial: bool) -> Result<File> {
     let f = OpenOptions::new()
         .read(true)
         .write(partial)
@@ -285,7 +285,7 @@ fn fetch(
     }
     Err("模型服务重定向次数过多".into())
 }
-fn response_offset(response: &ureq::Response, offset: u64, total: u64) -> Result<u64> {
+pub(crate) fn response_offset(response: &ureq::Response, offset: u64, total: u64) -> Result<u64> {
     if response
         .header("Content-Encoding")
         .is_some_and(|s| !s.eq_ignore_ascii_case("identity"))
@@ -493,6 +493,14 @@ fn install(provider: &str, source: &Source, kind: &str, remote: &RemoteFile) -> 
     {
         model["component"] = json!("diffusion_model");
     }
+    if let Some((family, role)) = remote
+        .sha256
+        .as_deref()
+        .and_then(|sha| crate::components::identify(sha, kind))
+    {
+        model["family"] = json!(family);
+        model["name"] = json!(format!("{family} · {role}"));
+    }
     model["origin"] = json!({"provider":provider,"repo":remote.repo,"path":remote.path,"revision":remote.revision,"sha256":remote.sha256});
     Ok(model)
 }
@@ -557,6 +565,16 @@ fn begin(input: &Value, source: &Source, provider: &str) -> Result<Value> {
     let _ = store(LAST, &m.status);
     Ok(m.status.clone())
 }
+pub(crate) fn cache_listing(provider: &str, files: Vec<RemoteFile>) {
+    let mut m = manager();
+    if m.listings.len() >= 8 {
+        m.listings.pop_front();
+    }
+    m.listings.push_back(Listing {
+        provider: provider.into(),
+        files,
+    });
+}
 pub fn handle(input: &Value) -> Result<Value> {
     let op = field(input, "op")?;
     match op {
@@ -593,14 +611,7 @@ pub fn handle(input: &Value) -> Result<Value> {
         "files" => {
             let files = source.files(field(input, "repo")?)?;
             let response = json!({"files":files});
-            let mut m = manager();
-            if m.listings.len() >= 8 {
-                m.listings.pop_front();
-            }
-            m.listings.push_back(Listing {
-                provider: provider.into(),
-                files,
-            });
+            cache_listing(provider, files);
             Ok(response)
         }
         "start" => begin(input, &source, provider),

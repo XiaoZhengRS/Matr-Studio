@@ -5,7 +5,7 @@ import type {Start,Transfer} from './Online'
 
 export type Downloads={
   transfer:Transfer
-  start:(d:Start)=>void
+  start:(d:Start)=>Promise<Transfer|undefined>
   cancel:()=>void
 }
 export const downloading=(t:Transfer)=>['preparing','downloading','verifying'].includes(t.state)
@@ -53,8 +53,11 @@ export function useDownloads(setModels:(ms:LocalModel[])=>void):Downloads{
       const result=await native<Transfer>('hub',{op:'start',...d})
       accept(result)
       if(result.state==='failed'&&!document.querySelector('.hub'))notify(result.error??'模型下载失败')
+      return result
     }catch(e){
-      show({state:'failed',provider,repo,path,kind,error:(e as Error).message})
+      const failure:Transfer={state:'failed',provider,repo,path,kind,error:(e as Error).message}
+      show(failure)
+      return failure
     }finally{
       clearInterval(timer)
       running.current=false
