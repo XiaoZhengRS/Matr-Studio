@@ -1,0 +1,16 @@
+/.codex/
+/target/
+/tmp/
+/dist/
+*.local
+*.log
+*.pdb
+*.exe
+.env
+.env.*
+!.env.example
+*.safetensors
+*.gguf
+*.ckpt
+*.pt
+*.pth

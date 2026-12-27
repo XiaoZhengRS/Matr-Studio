@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.woff2 binary
+*.webm binary
+*.png binary
+ui/app.js linguist-generated=true
+ui/app.css linguist-generated=true
+ui/vendor.js linguist-vendored=true
+ui/flow.css linguist-vendored=true

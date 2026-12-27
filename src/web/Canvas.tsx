@@ -1,0 +1,159 @@
+import { useEffect, useRef, useState, type MouseEvent } from './vendor'
+import {
+  ReactFlow, Background, BackgroundVariant, MiniMap, useReactFlow, useViewport,
+  SelectionMode, type OnNodesChange, type OnEdgesChange, type Connection, type XYPosition
+} from './vendor'
+import {
+  ChevronDown, ChevronRight, FilePlus2, GripVertical, Hand, LayoutGrid, Map,
+  Minus, MousePointer2, PanelLeftClose, PanelLeftOpen, Plus, Scan, Search, StickyNote,
+  X, FolderInput, LockKeyhole, UnlockKeyhole
+} from './vendor'
+import { useStudio, type MenuItem } from './ui'
+import { StudioNode, Wire } from './Nodes'
+import { canConnect, groups, layout, spec, type Flow, type FlowNode, type Kind, type Mode } from './workflows'
+
+const nodeTypes={studio:StudioNode}, edgeTypes={wire:Wire}
+const miniColors:Record<string,string>={violet:'#d7c8fb',mint:'#ace9d6',pink:'#ffc6d1',orange:'#ffdbb5',blue:'#afc9fc',sky:'#bee1fc',indigo:'#cbc9fa',yellow:'#fee6a7'}
+export const fitOptions={padding:{x:'3.5%',top:'9%',bottom:'14%'},maxZoom:1.18,minZoom:0.17} as const
+export function Side({toggle,find,compact}:{toggle:()=>void;find:number;compact:boolean}){
+  const {add,pick,mode}=useStudio()
+  const [query,search]=useState('')
+  const [folded,setFold]=useState<string[]>(['工具'])
+  const ref=useRef<HTMLInputElement>(null)
+  useEffect(()=>{if(find){ref.current?.focus();ref.current?.select()}},[find])
+  const filter=query.trim().toLowerCase()
+  const sorted=(mode==='video'?[groups[0],groups[1],groups[4],groups[2],groups[3],groups[5]]:groups)
+  return <aside className={'sidebar '+(compact?'compact':'')}>
+    <header><strong>节点库</strong><button title="收起节点库" className="icon push" onClick={toggle}><PanelLeftClose size={17}/></button></header>
+    <label className="search">
+      <Search size={16}/><input ref={ref} value={query} placeholder="搜索节点" onKeyDown={e=>{if(e.key==='Escape'){search('');ref.current?.blur()}}} onChange={e=>search(e.target.value)}/>
+      {query?<button title="清空搜索" onClick={()=>search('')}><X size={14}/></button>:<kbd>/</kbd>}
+    </label>
+    <div className="group-scroll">
+      {sorted.map(([name,all])=>{
+        const items=all.filter(k=>[k,spec(k).name,spec(k).keywords].join(' ').toLowerCase().includes(filter))
+        if(!items.length)return null
+        const open=!!filter||!folded.includes(name)
+        const Arrow=open?ChevronDown:ChevronRight
+        return <section className={'node-group '+spec(all[0]).tone} key={name}>
+          <button className="group-name" aria-expanded={open} onClick={()=>{search('');setFold(open?[...folded,name]:folded.filter(s=>s!==name))}}>
+            <Arrow size={15}/><b>{name}</b><span className="push">{items.length}</span>
+          </button>
+          {open&&items.map(k=>{
+            const {icon:Icon,name}=spec(k)
+            return <button draggable key={k} className="node-item" title={'点击或拖拽添加'+name} onClick={()=>add(k)}
+              onDragStart={e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('application/matr',k)}}>
+              <Icon size={16}/>{name}<GripVertical className="push" size={14}/>
+            </button>
+          })}
+        </section>
+      })}
+      <div className="no-nodes">未找到匹配节点</div>
+    </div>
+    <footer><button className="btn" onClick={()=>pick({kind:'all'})}><FolderInput size={16}/>导入本地模型</button></footer>
+  </aside>
+}
+export function arranged(flow:Flow,mode:Mode) {
+  const slots=layout(mode)
+  let count=0
+  return flow.nodes.map(n=>{
+    const i=slots.findIndex(([k])=>n.data.kind===k)
+    let position:XYPosition
+    if(i>-1) {
+      const [,x,y]=slots.splice(i,1)[0]
+      position={x,y}
+    }else{
+      position={x:count%4*400,y:720+Math.floor(count/4)*590}
+      count++
+    }
+    return {...n,position}
+  })
+}
+type CanvasProps={
+  flow:Flow
+  showSide:boolean
+  toggle:()=>void
+  find:()=>void
+  remember:()=>void
+  onNodesChange:OnNodesChange<FlowNode>
+  onEdgesChange:OnEdgesChange
+  onConnect:(c:Connection)=>void
+  removeEdge:(id:string)=>void
+  addAt:(k:Kind,p:XYPosition)=>void
+  arrange:()=>void
+  dots:boolean
+  map:boolean
+  toggleMap:()=>void
+  cloud?:string
+  openCloud:()=>void
+}
+export function Canvas({flow,showSide,toggle,find,remember,onNodesChange,onEdgesChange,onConnect,removeEdge,addAt,arrange,dots,map,toggleMap,cloud,openCloud}:CanvasProps){
+  const {mode,add,nodeMenu,openMenu}=useStudio()
+  const [hand,setHand]=useState(false)
+  const [locked,lock]=useState(false)
+  const api=useReactFlow<FlowNode>()
+  const {zoom}=useViewport()
+  const area=useRef<HTMLDivElement>(null)
+  const fit=(duration=260)=>void api.fitView({...fitOptions,duration})
+  useEffect(()=>{
+    const obs=new ResizeObserver(()=>{requestAnimationFrame(()=>fit(0))})
+    obs.observe(area.current!)
+    return ()=>obs.disconnect()
+  },[mode])
+  function context(e:Pick<MouseEvent,'clientX'|'clientY'|'preventDefault'>){
+    e.preventDefault()
+    const p=api.screenToFlowPosition({x:e.clientX,y:e.clientY})
+    const items:MenuItem[]=[{label:'搜索节点',icon:Search,key:'/',run:find}]
+    const kinds:Kind[]=['model','lora','positive',mode==='image'?'size':'videoSize',mode==='image'?'sampler':'videoSampler',mode==='image'?'preview':'videoPreview','note']
+    kinds.forEach(k=>items.push({label:spec(k).name,icon:spec(k).icon,run:()=>addAt(k,p)}))
+    openMenu({x:e.clientX,y:e.clientY,items})
+  }
+  return <div ref={area} className={'canvas '+(hand?'hand':'')}>
+    <ReactFlow<FlowNode> key={mode} nodeTypes={nodeTypes} edgeTypes={edgeTypes} nodes={flow.nodes} edges={flow.edges}
+      fitView fitViewOptions={fitOptions} minZoom={0.12} maxZoom={2.25} nodesDraggable={!locked&&!hand} nodesConnectable={!locked&&!hand}
+      onNodesChange={onNodesChange} onEdgesChange={onEdgesChange} onConnect={onConnect}
+      onNodeDragStart={remember} onSelectionDragStart={remember}
+      isValidConnection={c=>canConnect(c,flow.nodes)}
+      onBeforeDelete={async()=>{if(locked)return false;remember();return true}}
+      onNodeContextMenu={(e,n)=>{e.preventDefault();nodeMenu(n.id,e)}}
+      onEdgeContextMenu={(e,edge)=>{e.preventDefault();openMenu({x:e.clientX,y:e.clientY,items:[{label:'断开连接',danger:true,run:()=>removeEdge(edge.id)}]})}}
+      onPaneContextMenu={context} onDoubleClick={e=>{if((e.target as HTMLElement).classList.contains('react-flow__pane'))context(e)}}
+      onDragOver={e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'}}
+      onDrop={e=>{
+        e.preventDefault()
+        const k=e.dataTransfer.getData('application/matr') as Kind
+        if(groups.some(([,keys])=>keys.includes(k)))addAt(k,api.screenToFlowPosition({x:e.clientX-zoom*spec(k).width/2,y:e.clientY-zoom*20}))
+      }}
+      nodesFocusable={!locked} selectionMode={SelectionMode.Partial} deleteKeyCode={['Backspace','Delete']}
+      panOnDrag={hand?true:[1]} panActivationKeyCode="Space" selectionOnDrag={!hand}
+      zoomOnDoubleClick={false} elevateNodesOnSelect proOptions={{hideAttribution:true}}
+      defaultEdgeOptions={{type:'wire'}} connectionLineStyle={{stroke:'#6090ff',strokeWidth:2}}>
+      {dots&&<Background color="#c3cfde" gap={24} size={1.44} variant={BackgroundVariant.Dots}/>}
+      {map&&<MiniMap pannable zoomable nodeColor={(n:FlowNode)=>miniColors[spec(n.data.kind).tone]} nodeBorderRadius={12}
+        position="bottom-right" maskColor="#e6edf983" maskStrokeWidth={1.5} maskStrokeColor="#a4bdf5" offsetScale={7} ariaLabel="小地图"/>}
+    </ReactFlow>
+    {!showSide&&<button title="展开节点库" className="icon show-side float" onClick={toggle}><PanelLeftOpen size={18}/></button>}
+    {cloud&&<button className="cloud-strip float" onClick={openCloud}>云端演示 · {cloud}　仅使用云模板参数 <ChevronRight size={15}/></button>}
+    {!flow.nodes.length&&<div className="blank"><FilePlus2 size={34}/><strong>空白工作流</strong><button className="btn" onClick={find}>从节点库添加</button></div>}
+    <div className="zoom-tools float">
+      <button title="缩小" onClick={()=>void api.zoomOut({duration:180})}><Minus size={17}/></button>
+      <button className="percent" title="还原到 100%" onClick={()=>void api.zoomTo(1,{duration:180})}>{Math.round(zoom*100)}%</button>
+      <button title="放大" onClick={()=>void api.zoomIn({duration:180})}><Plus size={17}/></button>
+      <i/><button title="适应画布 (F)" onClick={()=>fit()}><Scan size={17}/></button>
+    </div>
+    <div className="toolbox float">
+      <button title="选择" className={!hand?'current':''} onClick={()=>setHand(false)}><MousePointer2 size={18} fill={!hand?'currentColor':'none'}/></button>
+      <button title="平移 (空格拖动)" className={hand?'current':''} onClick={()=>setHand(true)}><Hand size={18}/></button>
+      <i/>
+      <button title="添加节点" onClick={e=>{
+        const r=e.currentTarget.getBoundingClientRect()
+        context({...e,preventDefault:()=>{},clientX:r.x,clientY:r.y-298})
+      }}><Plus size={19}/></button>
+      <button title="添加便签" onClick={()=>add('note')}><StickyNote size={17}/></button>
+      <button title="自动排列" onClick={arrange}><LayoutGrid size={17}/></button>
+      <i/>
+      <button title={locked?'解锁位置':'锁定位置'} className={locked?'current':''} onClick={()=>lock(!locked)}>{locked?<LockKeyhole size={17}/>:<UnlockKeyhole size={17}/>}</button>
+      <button title="小地图" className={map?'toggled':''} onClick={toggleMap}><Map size={18}/></button>
+    </div>
+  </div>
+}

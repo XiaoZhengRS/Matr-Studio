@@ -1,0 +1,83 @@
+.verse-body {
+  display: grid;
+  grid-auto-rows: max-content;
+  gap: 16px;
+  color: #1c2940;
+  font-size: 13px;
+}
+.verse-template, .verse-motion, .verse-brief > div, .verse-brief button, .verse-note, .verse-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.verse-template {
+  padding: 13px 15px;
+  background: #eff5ff;
+  border: 1px solid #d9e6ff;
+  border-radius: 9px;
+  color: #3267ef;
+}
+.verse-template strong { font-size: 14px; }
+.verse-template code { font: 12px Consolas, monospace; color: #57709a; }
+.verse-template span, .verse-motion span, .verse-details p {
+  font-size: 12px;
+  color: #63738d;
+}
+.verse-brief > div { justify-content: space-between; margin-bottom: 7px; }
+.verse-body label { font-weight: 600; }
+.verse-brief button, .verse-toggle { gap: 5px; color: #3267ef; font-size: 12px; }
+.verse-brief button:disabled { color: #8091a7; }
+.verse-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px 16px; }
+.verse-grid label { display: grid; gap: 7px; min-width: 0; }
+.verse-body :is(input, textarea, select) {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  height: 35px;
+  padding: 0 10px;
+  border: 1px solid #dce2ec;
+  border-radius: 7px;
+  color: #27354b;
+  background: white;
+  font: inherit;
+  font-weight: 450;
+}
+.verse-body select { appearance: auto; cursor: pointer; }
+.verse-body textarea { padding: 9px 11px; height: 88px; line-height: 1.7; resize: vertical; }
+.verse-body :is(input, textarea, select):focus {
+  outline: 0;
+  border-color: #749bfa;
+  box-shadow: 0 0 0 3px #3267ef12;
+}
+.verse-body input[aria-invalid="true"] { border-color: #db686c; }
+.verse-note {
+  color: #61718a;
+  font-size: 12px;
+  line-height: 1.8;
+  align-items: flex-start;
+  border-top: 1px solid #e7ebf2;
+  padding-top: 12px;
+}
+.verse-note svg { margin-top: 3px; flex: none; }
+.verse-toggle { color: #506380; }
+.verse-toggle:hover { color: #3267ef; }
+.verse-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.verse-details p { margin: 10px 0; line-height: 1.7; }
+.verse-details pre {
+  margin: 0;
+  background: #f5f7fb;
+  border-radius: 7px;
+  padding: 14px;
+  color: #3f5476;
+  font: 12px/1.65 Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.verse-actions { flex: none; }
+@media (max-width: 530px) {
+  .verse-template code, .verse-actions svg { display: none; }
+  .verse-actions .btn { padding: 0 7px; }
+  .verse-actions.modal-foot { padding-inline: 12px; gap: 6px; }
+  .verse-motion { flex-wrap: wrap; }
+}
