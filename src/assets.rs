@@ -1,6 +1,10 @@
-//! Serve the embedded UI on a private WebView origin. No HTTP listener or filesystem paths.
-use std::borrow::Cow;
-use wry::http::{Request, Response, header};
+//! Serve the embedded UI and validated outputs on the private WebView origin.
+use crate::outputs;
+use std::{
+    borrow::Cow,
+    io::{Read, Seek, SeekFrom},
+};
+use wry::http::{Method, Request, Response, header};
 
 type Asset = (&'static str, &'static [u8]);
 
@@ -26,42 +30,120 @@ fn asset(path: &str) -> Option<Asset> {
     })
 }
 
-pub fn serve(req: Request<Vec<u8>>) -> Response<Cow<'static, [u8]>> {
-    let mut response = Response::builder().header(header::CACHE_CONTROL, "no-store");
-    let Some((mime, bytes)) = asset(req.uri().path()) else {
-        return response.status(404).body(Cow::Borrowed(&[][..])).unwrap();
+type Reply = Response<Cow<'static, [u8]>>;
+const VIDEO_CHUNK: u64 = 4 * 1024 * 1024;
+const MAX_IMAGE: u64 = 64 * 1024 * 1024;
+
+fn error(status: u16) -> Reply {
+    Response::builder()
+        .status(status)
+        .body(Cow::Borrowed(&[][..]))
+        .unwrap()
+}
+
+/// Convert a WebView byte range to inclusive bounds without trusting its length.
+fn bounds(range: &str, len: u64) -> Option<(u64, u64)> {
+    let (a, b) = range.strip_prefix("bytes=")?.split_once('-')?;
+    let last = len.checked_sub(1)?;
+    let number = |s: &str| {
+        s.bytes()
+            .all(|x| x.is_ascii_digit())
+            .then(|| s.parse::<u64>().ok())
+            .flatten()
     };
-    response = response.header(header::CONTENT_TYPE, mime);
-    let mut chunk = bytes;
-    if mime == "video/webm" {
+    if a.is_empty() {
+        let count = number(b)?;
+        return (count > 0).then_some((len.saturating_sub(count), last));
+    }
+    let first = number(a)?;
+    let end = if b.is_empty() {
+        last
+    } else {
+        number(b)?.min(last)
+    };
+    (first <= end).then_some((first, end))
+}
+
+fn media(
+    req: &Request<Vec<u8>>,
+    mime: &'static str,
+    len: u64,
+    read: impl FnOnce(u64, u64) -> Option<Cow<'static, [u8]>>,
+) -> Reply {
+    if len == 0 {
+        return error(404);
+    }
+    let video = mime.starts_with("video/");
+    let mut response = Response::builder()
+        .header(header::CACHE_CONTROL, "no-store")
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff");
+    if video {
         response = response.header(header::ACCEPT_RANGES, "bytes");
-        if let Some((a, b)) = req
-            .headers()
-            .get(header::RANGE)
-            .and_then(|s| s.to_str().ok())
-            .and_then(|s| s.strip_prefix("bytes="))
-            .and_then(|s| s.split_once('-'))
-        {
-            let len = bytes.len();
-            let start = a.parse::<usize>().unwrap_or(0);
-            let end = b.parse::<usize>().unwrap_or(len - 1).min(len - 1);
-            if start > end {
+    }
+    if req.method() == Method::HEAD {
+        return response
+            .header(header::CONTENT_LENGTH, len)
+            .body(Cow::Borrowed(&[][..]))
+            .unwrap();
+    }
+    if !video && len > MAX_IMAGE {
+        return error(413);
+    }
+    let range = req.headers().get(header::RANGE).filter(|_| video);
+    let (first, mut last) = match range {
+        Some(value) => match value.to_str().ok().and_then(|s| bounds(s, len)) {
+            Some(bounds) => bounds,
+            None => {
                 return response
                     .status(416)
                     .header(header::CONTENT_RANGE, format!("bytes */{len}"))
                     .body(Cow::Borrowed(&[][..]))
                     .unwrap();
             }
-            chunk = &bytes[start..=end];
-            response = response
-                .status(206)
-                .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{len}"));
-        }
+        },
+        None => (0, len - 1),
+    };
+    if video && (range.is_some() || len > VIDEO_CHUNK) {
+        last = last.min(first.saturating_add(VIDEO_CHUNK - 1));
+        response = response
+            .status(206)
+            .header(header::CONTENT_RANGE, format!("bytes {first}-{last}/{len}"));
     }
+    let count = last - first + 1;
+    let Some(chunk) = read(first, count) else {
+        return error(500);
+    };
     response
-        .header(header::CONTENT_LENGTH, chunk.len())
-        .body(Cow::Borrowed(chunk))
+        .header(header::CONTENT_LENGTH, count)
+        .body(chunk)
         .unwrap()
+}
+
+pub fn serve(req: Request<Vec<u8>>) -> Reply {
+    if !matches!(*req.method(), Method::GET | Method::HEAD) {
+        return error(405);
+    }
+    let path = req.uri().path();
+    if let Some(name) = path.strip_prefix("/outputs/") {
+        let Ok(mut output) = outputs::open(name) else {
+            return error(404);
+        };
+        return media(&req, output.mime, output.len, |first, count| {
+            output.file.seek(SeekFrom::Start(first)).ok()?;
+            let mut buf = vec![0; count as usize];
+            output.file.read_exact(&mut buf).ok()?;
+            Some(Cow::Owned(buf))
+        });
+    }
+    let Some((mime, bytes)) = asset(path) else {
+        return error(404);
+    };
+    media(&req, mime, bytes.len() as u64, |first, count| {
+        Some(Cow::Borrowed(
+            &bytes[first as usize..(first + count) as usize],
+        ))
+    })
 }
 
 #[cfg(test)]
@@ -82,5 +164,53 @@ mod tests {
     fn only_serve_named_assets() {
         assert!(asset("/coast.png").is_some());
         assert!(asset("/../Cargo.toml").is_none());
+    }
+    #[test]
+    fn ranges_are_bounded() {
+        assert_eq!(bounds("bytes=-12", 100), Some((88, 99)));
+        assert_eq!(bounds("bytes=40-", 100), Some((40, 99)));
+        assert_eq!(bounds("bytes=60-135", 100), Some((60, 99)));
+        for text in [
+            "bytes=25-10",
+            "bytes=100-",
+            "bytes=0-1,5-6",
+            "bytes=-0",
+            "bytes=xxx-20",
+            "bytes=+5-6",
+            "bytes=-",
+        ] {
+            assert!(bounds(text, 100).is_none());
+        }
+        let req = Request::builder()
+            .header(header::RANGE, "bytes=123-")
+            .body(vec![])
+            .unwrap();
+        let reply = media(&req, "video/mp4", u64::from(u32::MAX), |first, count| {
+            assert_eq!(first, 123);
+            assert_eq!(count, VIDEO_CHUNK);
+            Some(Cow::Owned(vec![0; count as usize]))
+        });
+        assert_eq!(reply.status(), 206);
+        assert_eq!(
+            reply.headers()[header::CONTENT_RANGE],
+            "bytes 123-4194426/4294967295"
+        );
+    }
+    #[test]
+    fn invalid_ranges_and_head_do_not_read_files() {
+        let req = Request::builder()
+            .header(header::RANGE, "bytes=30-")
+            .body(vec![])
+            .unwrap();
+        let reply = media(&req, "video/mp4", 30, |_, _| panic!());
+        assert_eq!(reply.status(), 416);
+        assert_eq!(reply.headers()[header::CONTENT_RANGE], "bytes */30");
+        let req = Request::builder()
+            .method(Method::HEAD)
+            .body(vec![])
+            .unwrap();
+        let reply = media(&req, "video/mp4", 999_999_999, |_, _| panic!());
+        assert_eq!(reply.headers()[header::CONTENT_LENGTH], "999999999");
+        assert!(reply.body().is_empty());
     }
 }

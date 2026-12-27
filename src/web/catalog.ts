@@ -1,4 +1,4 @@
-export type ModelKind = 'checkpoint' | 'lora' | 'vae' | 'controlnet'
+export type ModelKind = 'checkpoint' | 'lora' | 'vae' | 'controlnet' | 'text_encoder'
 
 export interface LocalModel {
   id: string
@@ -9,6 +9,7 @@ export interface LocalModel {
   family: string
   relativePath: string
   example?: boolean
+  component?: string
 }
 
 export function formatSize(bytes: number): string {

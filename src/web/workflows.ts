@@ -1,5 +1,5 @@
 import type { Node, Edge, XYPosition, Connection } from '@xyflow/react'
-import type { LocalModel, ModelKind } from './catalog'
+import type { ModelKind } from './catalog'
 import {
   Box, Layers, Image, Film, Scan, Clapperboard, FileImage, WandSparkles,
   SlidersHorizontal, PictureInPicture2, FileVideo, TextCursorInput, StickyNote, ScanLine,
@@ -53,19 +53,7 @@ export const groups: [string, Kind[]][] = [
   ['视频', ['videoSize','videoSampler','frame','videoUpload','capture','videoPreview']],
   ['工具', ['note']]
 ]
-export const kinds:Record<ModelKind,string> = { checkpoint:'底模', lora:'LoRA', vae:'VAE', controlnet:'ControlNet' }
-export const demoModels: LocalModel[] = ([
-  ['anime','Animagine XL 3.1','checkpoint','SDXL',6.46],
-  ['dream','RealVisXL V5.0','checkpoint','SDXL',6.46],
-  ['wan','Wan 2.1 T2V 1.3B','checkpoint','Wan 2.1',2.65],
-  ['flux','FLUX.1 Dev','checkpoint','FLUX.1',22.17],
-  ['film','Anime Film Style','lora','SDXL',0.214],
-  ['sky','Summer Light','lora','SDXL',0.148],
-  ['cinema','Cinematic Motion','lora','Wan 2.1',0.288],
-  ['xl','SDXL VAE','vae','SDXL',0.31],
-] as const).map(([id,name,kind,family,size])=>({
-  id,name,kind,family,size:Math.round(size*1024**3),filename:name.replaceAll(' ','_')+'.safetensors',relativePath:'',example:true
-}))
+export const kinds:Record<ModelKind,string> = { checkpoint:'底模', lora:'LoRA', vae:'VAE', controlnet:'ControlNet', text_encoder:'文本编码器' }
 export const art: Record<string,number> = { anime:0, dream:1, wan:2, flux:3, film:2, sky:0, cinema:3, xl:1 }
 export type Inputs = {
   kind: Kind; title?:string; model?:string; layers?:Layer[]; prompt?:string; w?:number; h?:number;
@@ -79,13 +67,12 @@ export const uid = () => Math.random().toString(36).slice(2,11)
 export const isVideo = (kind:Kind) => kind.startsWith('video') || kind==='frame' || kind==='capture'
 export function newNode(kind:Kind,position:XYPosition,mode:Mode,id=uid()):FlowNode {
   const video=mode==='video'
-  const layer = {model:video?'cinema':'film',enabled:true,weight:video?0.65:0.8}
   const defaults:Partial<Record<Kind,Partial<Inputs>>> = {
-    model:{model:video?'wan':'anime', layers:[layer]},
-    vae:{model:'xl'}, lora:{layers:[layer]},
-    size:{w:1024,h:1280,batch:1}, videoSize:{w:960,h:540,seconds:4,fps:24},
+    model:{model:'', layers:[]},
+    vae:{model:''}, lora:{layers:[]},
+    size:{w:512,h:640,batch:1}, videoSize:{w:512,h:288,seconds:2,fps:24},
     sampler:{steps:28,cfg:7,algorithm:'DPM++ 2M',scheduler:'Karras',seed:428619375,denoise:1},
-    videoSampler:{steps:30,cfg:5,algorithm:'Euler',scheduler:'Simple',seed:93625184,denoise:1},
+    videoSampler:{steps:20,cfg:5,algorithm:'Euler',scheduler:'Simple',seed:93625184,denoise:1},
     positive:{prompt:video?'A quiet summer bay, sunlight sparkling on turquoise waves, a distant sailboat, seagulls flying over the coast, cinematic anime, gentle breeze, wide shot':'masterpiece, best quality, 1girl, short black hair, red jacket, looking back, seaside, blue sky, white clouds, summer breeze, anime style, cinematic lighting, highly detailed'},
     negative:{prompt:video?'flicker, jitter, motion blur, distorted shapes, low quality, watermark':'low quality, blurry, bad anatomy, extra fingers, deformed, worst quality, text, watermark'},
     upscale:{amount:2},frame:{amount:0.75},capture:{amount:1}

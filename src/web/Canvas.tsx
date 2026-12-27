@@ -41,9 +41,10 @@ export function Side({toggle,find,compact}:{toggle:()=>void;find:number;compact:
           </button>
           {open&&items.map(k=>{
             const {icon:Icon,name}=spec(k)
-            return <button draggable key={k} className="node-item" title={'点击或拖拽添加'+name} onClick={()=>add(k)}
+            const draft=['vae','decode','upload','text','merge','upscale','frame','videoUpload','capture'].includes(k)
+            return <button draggable key={k} className="node-item" title={draft?name+' · 仅用于编排预览，未参与推理':'点击或拖拽添加'+name} onClick={()=>add(k)}
               onDragStart={e=>{e.dataTransfer.effectAllowed='copy';e.dataTransfer.setData('application/matr',k)}}>
-              <Icon size={16}/>{name}<GripVertical className="push" size={14}/>
+              <Icon size={16}/>{name}{draft?<small className="push">仅预览</small>:<GripVertical className="push" size={14}/>}
             </button>
           })}
         </section>
@@ -133,7 +134,7 @@ export function Canvas({flow,showSide,toggle,find,remember,onNodesChange,onEdges
         position="bottom-right" maskColor="#e6edf983" maskStrokeWidth={1.5} maskStrokeColor="#a4bdf5" offsetScale={7} ariaLabel="小地图"/>}
     </ReactFlow>
     {!showSide&&<button title="展开节点库" className="icon show-side float" onClick={toggle}><PanelLeftOpen size={18}/></button>}
-    {cloud&&<button className="cloud-strip float" onClick={openCloud}>云端演示 · {cloud}　仅使用云模板参数 <ChevronRight size={15}/></button>}
+    {cloud&&<button className="cloud-strip float" onClick={openCloud}>Matr Verse · {cloud}　仅使用云模板参数 <ChevronRight size={15}/></button>}
     {!flow.nodes.length&&<div className="blank"><FilePlus2 size={34}/><strong>空白工作流</strong><button className="btn" onClick={find}>从节点库添加</button></div>}
     <div className="zoom-tools float">
       <button title="缩小" onClick={()=>void api.zoomOut({duration:180})}><Minus size={17}/></button>

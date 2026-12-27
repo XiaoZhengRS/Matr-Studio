@@ -2,8 +2,18 @@
 
 mod assets;
 mod catalog;
+mod cloud;
+mod engine;
+mod gpu;
+mod graph;
+mod outputs;
+#[cfg(test)]
+mod real_tests;
+mod runtime;
 mod storage;
+mod upgrade;
 mod verse;
+mod video;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -23,15 +33,43 @@ struct Command {
     #[serde(default)]
     payload: Value,
 }
-struct Reply(u32, Result<Value, String>);
+struct Reply(u32, Result<Value, String>, bool);
 
 fn dispatch(action: &str, payload: Value) -> Result<Value, String> {
     match action {
-        "pickModels" => Ok(catalog::pick_models(
+        "cloud" => cloud::handle(&payload),
+        "version" => Ok(json!(env!("CARGO_PKG_VERSION"))),
+        "checkUpdate" => upgrade::check(),
+        "installUpdate" => {
+            if engine::status()["busy"] == true {
+                return Err("请先完成或停止本地任务".into());
+            }
+            upgrade::install(payload.as_str().ok_or("版本无效")?)?;
+            Ok(Value::Bool(true))
+        }
+        "gpu" => Ok(gpu::status()),
+        "runtime" => Ok(runtime::find()
+            .map(|r| r.report())
+            .unwrap_or_else(|e| json!({"found":false,"message":e}))),
+        "chooseRuntime" => {
+            runtime::choose().map(|rt| rt.map(|r| r.report()).unwrap_or(Value::Null))
+        }
+        "discover" => catalog::discover(&runtime::find()?.model_dirs()),
+        "localRun" => engine::run(&payload, false),
+        "probe" => engine::run(&payload, true),
+        "localStatus" => Ok(engine::status()),
+        "release" => Ok(engine::release()),
+        "products" => outputs::list(),
+        "exportProduct" => outputs::export(payload.as_str().unwrap_or_default()).map(Value::Bool),
+        "openOutputs" => outputs::reveal().map(|()| json!(true)),
+        "pickModels" => catalog::pick_models(
             payload["folder"].as_bool().unwrap_or(false),
             payload["kind"].as_str().map(String::from),
         )
-        .unwrap_or(Value::Null)),
+        .map(|v| v.unwrap_or(Value::Null)),
+        "forgetModel" => {
+            catalog::forget(payload.as_str().unwrap_or_default()).map(|()| json!(true))
+        }
         "saveState" => storage::save_state(&payload).map(|()| json!(true)),
         "openFlow" => storage::open_flow().map(|flow| flow.unwrap_or(Value::Null)),
         "exportFlow" => {
@@ -99,7 +137,7 @@ fn studio() -> Result<(), Box<dyn Error>> {
             let quick = matches!(cmd.action.as_str(), "saveState" | "previewVerse");
             let process = move || {
                 let result = dispatch(&cmd.action, cmd.payload);
-                let _ = proxy.send_event(Reply(cmd.id, result));
+                let _ = proxy.send_event(Reply(cmd.id, result, cmd.action == "installUpdate"));
             };
             // State writes are small and strictly ordered. File dialogs and scanning
             // run off the event thread, so large model folders never freeze the canvas.
@@ -116,8 +154,16 @@ fn studio() -> Result<(), Box<dyn Error>> {
             Event::WindowEvent {
                 event: WindowEvent::CloseRequested,
                 ..
-            } => *control = ControlFlow::Exit,
-            Event::UserEvent(Reply(id, result)) => {
+            } => {
+                engine::release();
+                *control = ControlFlow::Exit
+            }
+            Event::UserEvent(Reply(id, result, upgrade)) => {
+                if upgrade && result.is_ok() {
+                    engine::release();
+                    *control = ControlFlow::Exit;
+                    return;
+                }
                 let answer = match result {
                     Ok(value) => json!({"id":id,"value":value}),
                     Err(message) => json!({"id":id,"error":message}),

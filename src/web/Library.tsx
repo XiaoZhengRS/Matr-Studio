@@ -17,11 +17,10 @@ export function Library({request,close,apply,setModels,current,used}:Props){
   const {models,toast}=useStudio()
   const [kind,choose]=useState(request.kind)
   const [query,search]=useState('')
-  const [onlyLocal,filter]=useState(false)
   const [report,result]=useState('')
   const [remove,confirm]=useState<string>()
   const [busy,setBusy]=useState(false)
-  const filtered=models.filter(m=>(!onlyLocal||!m.example)&&(kind==='all'||kind===m.kind)&&[m.name,m.family,m.filename].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const filtered=models.filter(m=>(kind==='all'||kind===m.kind)&&[m.name,m.family,m.filename,m.relativePath].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const local=models.filter(m=>!m.example)
   const importing=kind!=='all'?kind:undefined
   async function ingest(fromFolder=false){
@@ -30,15 +29,24 @@ export function Library({request,close,apply,setModels,current,used}:Props){
     const batch=await native<Scan|null>('pickModels',{folder:fromFolder,kind:fromFolder?undefined:importing})
       .catch((err:Error)=>{toast(err.message);return null}).finally(()=>setBusy(false))
     if(!batch)return
-    const known=new Set(local.map(m=>m.id))
-    const added=batch.added.filter(m=>!known.has(m.id))
-    const skipped=batch.skipped,duplicates=batch.duplicates+batch.added.length-added.length
-    if(added.length){
-      setModels([...added,...models])
-      filter(true);search('')
+    const known=new Map(local.map(m=>[m.id,m]))
+    const fresh=batch.added.map(m=>{
+      const old=known.get(m.id)
+      if(!old)return m
+      // Preserve a manually chosen category unless a specific type was requested.
+      const originalKind=old.component==='diffusion_model'?'checkpoint':old.component
+      const customized=originalKind&&old.kind!==originalKind
+      const keepKind=used.includes(m.id)||((fromFolder||!importing)&&customized)
+      return {...m,kind:keepKind?old.kind:m.kind,relativePath:fromFolder?m.relativePath:old.relativePath||m.relativePath}
+    })
+    const refreshed=fresh.filter(m=>known.has(m.id)).length
+    const ids=new Set(fresh.map(m=>m.id))
+    if(fresh.length){
+      setModels([...fresh,...models.filter(m=>!ids.has(m.id))])
+      search('')
       if(!request.node&&fromFolder)choose('all')
     }
-    result(`已索引 ${added.length} 个模型${duplicates?'，重复 '+duplicates+' 个':''}${skipped?'，跳过 '+skipped+' 个无效文件':''}${request.node&&added.length&&!added.some(m=>m.kind===kind)?'。当前分类没有匹配项，请在模型库中检查分类。':''}`)
+    result(`新增 ${fresh.length-refreshed} 个模型${refreshed?'，刷新 '+refreshed+' 个':''}${batch.duplicates?'，重复 '+batch.duplicates+' 个':''}${batch.skipped?'，跳过 '+batch.skipped+' 项':''}${request.node&&fresh.length&&!fresh.some(m=>m.kind===kind)?'。当前分类没有匹配项，请在模型库中检查分类。':''}`)
   }
   const title=request.node?'选择'+(request.kind==='lora'?' LoRA':request.kind==='vae'?' VAE':'底模'):request.kind==='lora'?'LoRA 库':'模型库'
   return <Modal title={title} width={814} icon={kind==='lora'?Layers:Box} close={close}>
@@ -52,7 +60,7 @@ export function Library({request,close,apply,setModels,current,used}:Props){
         {request.node&&<span className="hint">共 {filtered.length} 个可选模型</span>}
         {!request.node&&(['all',...Object.keys(kinds)] as (ModelKind|'all')[]).map(k=><button className={kind===k?'chosen':''} key={k} onClick={()=>choose(k)}>
           {k==='all'?'全部':kinds[k]}</button>)}
-        <label className="push"><input type="checkbox" checked={onlyLocal} onChange={e=>filter(e.target.checked)}/>仅本地文件</label>
+
       </div>
       {report&&<div className="info-line">{report}<button className="icon push" title="关闭提示" onClick={()=>result('')}><X size={15}/></button></div>}
       <div className="library-list">
@@ -68,15 +76,19 @@ export function Library({request,close,apply,setModels,current,used}:Props){
             if(used.includes(m.id)){toast('请先在画布中更换该模型');return}
             setModels(models.map(old=>old.id===m.id?{...m,kind:e.target.value as ModelKind}:old))
           }}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>:<span className="type-name">{kinds[m.kind]}</span>}
-          {!m.example&&<button className="icon" title="移除索引" onClick={()=>{
+          {!m.example&&<button disabled={busy} className="icon" title={remove===m.id?'确认移除索引，保留文件':'移除索引'} onClick={async()=>{
             if(used.includes(m.id))return toast('该模型正在工作流中使用，请先更换')
-            if(remove!==m.id){confirm(m.id);return}
+            if(remove!==m.id){confirm(m.id);result('再次点击勾号即可移除索引，本地文件会保留');return}
+            setBusy(true)
+            const ok=await native<boolean>('forgetModel',m.id)
+              .catch((err:Error)=>{toast(err.message);return false}).finally(()=>setBusy(false))
+            if(!ok)return
             setModels(models.filter(old=>old.id!==m.id));confirm(undefined);result('索引已移除，本地源文件已保留')
           }}>{remove===m.id?<Check size={16} color="#d32c45"/>:<Trash2 size={15}/>}</button>}
-          {m.kind!=='controlnet'&&<button className="btn apply" onClick={()=>apply(m)}>{m.id===current?<><Check size={14}/>当前</>:request.node?'选择':m.kind==='lora'?<><Plus size={14}/>叠加</>:'使用'}</button>}
+          {m.kind!=='controlnet'&&m.kind!=='text_encoder'&&<button className="btn apply" disabled={busy} onClick={()=>apply(m)}>{m.id===current?<><Check size={14}/>当前</>:request.node?'选择':m.kind==='lora'?<><Plus size={14}/>叠加</>:'使用'}</button>}
         </div>)}
       </div>
-      <div className="local-hint"><HardDrive size={16}/><span>已索引 {local.length} 个本地模型 · 设计预览只记录文件信息，不读取权重或上传文件。</span></div>
+      <div className="local-hint"><HardDrive size={16}/><span>{busy?'正在读取模型目录…':`已索引 ${local.length} 个本地模型`} · 推理仅支持 safetensors。移动文件后请重新扫描并选择。</span></div>
     </div>
   </Modal>
 }

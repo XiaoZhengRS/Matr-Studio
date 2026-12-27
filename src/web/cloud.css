@@ -1,7 +1,8 @@
 .verse-body {
   display: grid;
   grid-auto-rows: max-content;
-  gap: 16px;
+  gap: 13px;
+  grid-template-columns: minmax(0, 1fr);
   color: #1c2940;
   font-size: 13px;
 }
@@ -27,7 +28,7 @@
 .verse-body label { font-weight: 600; }
 .verse-brief button, .verse-toggle { gap: 5px; color: #3267ef; font-size: 12px; }
 .verse-brief button:disabled { color: #8091a7; }
-.verse-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 14px 16px; }
+.verse-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 10px 16px; }
 .verse-grid label { display: grid; gap: 7px; min-width: 0; }
 .verse-body :is(input, textarea, select) {
   box-sizing: border-box;
@@ -44,7 +45,7 @@
   font-weight: 450;
 }
 .verse-body select { appearance: auto; cursor: pointer; }
-.verse-body textarea { padding: 9px 11px; height: 88px; line-height: 1.7; resize: vertical; }
+.verse-body textarea { padding: 9px 11px; height: 78px; line-height: 1.6; resize: vertical; }
 .verse-body :is(input, textarea, select):focus {
   outline: 0;
   border-color: #749bfa;
@@ -65,7 +66,10 @@
 .verse-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .verse-details p { margin: 10px 0; line-height: 1.7; }
 .verse-details pre {
-  margin: 0;
+  margin: 6px 0 0;
+  max-height: 240px;
+  overflow: auto;
+  user-select: text;
   background: #f5f7fb;
   border-radius: 7px;
   padding: 14px;
@@ -75,6 +79,46 @@
   overflow-wrap: anywhere;
 }
 .verse-actions { flex: none; }
+.verse-body code, .verse-notice, .verse-text, .verse-alert { user-select: text; overflow-wrap: anywhere; }
+.verse-body code { font: 12px Consolas, monospace; }
+.verse-row, .verse-link { display: flex; align-items: center; gap: 10px; }
+.verse-row > * { min-width: 0; overflow-wrap: anywhere; }
+.verse-row b, .verse-row strong { color: #1c2940; }
+.verse-link { color: #3267ef; font-size: 12px; gap: 4px; width: fit-content; }
+.verse-link:not(:disabled):hover { color: #1241bc; }
+.verse-muted, .verse-account, .verse-summary, .verse-files {
+  font-size: 12px;
+  color: #596d89;
+}
+.verse-account, .verse-summary, .verse-files { display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); }
+.verse-account .verse-row { flex-wrap: wrap; gap: 6px 10px; }
+.verse-account strong { font-size: 13px; }
+.verse-account .verse-row > span:not(.verse-origin) { white-space: nowrap; }
+.verse-origin { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; user-select: text; }
+.verse-signin { display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 8px; }
+.verse-signin input { font-size: 13px; }
+.verse-online { display: flex; align-items: center; gap: 6px; color: #0e8769; }
+.verse-online::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #13aa81; }
+.verse-cost { font-size: 12px; color: #3d5480; line-height: 1.7; }
+.verse-alert, .verse-notice { font-size: 13px; line-height: 1.7; padding: 10px 12px; border-radius: 8px; }
+.verse-alert { background: #fff1f3; color: #ab354b; }
+.verse-notice { background: #fff6e6; color: #8e5816; }
+.verse-notice code { display: block; margin-top: 6px; }
+.verse-text { max-height: 120px; overflow: auto; white-space: pre-wrap; font-size: 13px; }
+.verse-steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.verse-steps span { display: inline-flex; align-items: center; gap: 4px; background: #f1f4f8; color: #64738b; padding: 5px 8px; border-radius: 6px; font-size: 12px; }
+.verse-steps .succeeded { background: #ecf8f4; color: #13775d; }
+.verse-steps .running, .verse-steps .waiting { background: #eaf1ff; color: #3267ef; }
+.verse-steps .failed { background: #fff0f2; color: #ab354b; }
+.verse-review { margin-top: 10px; justify-content: end; }
+.verse-files .verse-row { padding: 8px 12px; background: #f5f7fb; border-radius: 8px; min-height: 42px; }
+.verse-files > :is(img,video) { display: block; margin: 0 auto; max-width: 100%; max-height: 35vh; border-radius: 8px; }
+@media (max-height: 825px) {
+  .modal-body.verse-body { padding-block: 14px; gap: 10px; }
+  .verse-template { padding: 10px 12px; }
+  .verse-note { padding-top: 8px; }
+  .verse-body textarea { height: 74px; }
+}
 @media (max-width: 530px) {
   .verse-template code, .verse-actions svg { display: none; }
   .verse-actions .btn { padding: 0 7px; }

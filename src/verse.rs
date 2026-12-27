@@ -1,5 +1,4 @@
-//! A dry-run serializer for the two reviewed Matr Verse templates.
-//! No URL, key, payment or network client is present in the design build.
+//! Matr Verse template validation and payload preview. Network operations live in cloud.rs.
 use serde_json::{Value, json};
 
 pub fn preview(draft: &Value) -> Result<Value, String> {

@@ -1,0 +1,46 @@
+.cfg-tabs,.cfg-tabs button,.cfg-line,.cfg-row,.cfg-versions,.cfg-trust,.cfg-foot [role=status] {
+  display:flex;align-items:center;gap:9px
+}
+.cfg-tabs {padding:0 24px;gap:26px;flex:none;border-bottom:1px solid var(--line)}
+.cfg-tabs button {height:47px;position:relative;gap:7px;color:#596a82;font-weight:600}
+.cfg-tabs button[aria-pressed=true],.cfg-tabs button:hover:not(:disabled) {color:var(--blue)}
+.cfg-tabs button[aria-pressed=true]:after {content:'';position:absolute;bottom:-1px;left:0;right:0;height:2px;background:currentColor}
+.cfg-body {height:466px;padding:17px 24px 13px;overflow:auto}
+.cfg-body h3 {font-size:14px;font-weight:700;color:#202f49}
+.cfg-body>h3:not(:first-child) {margin-top:24px;margin-bottom:6px}
+.cfg-body .btn {height:32px;padding:0 11px;font-size:12.5px}
+.cfg-body small {display:block;color:var(--muted);font-size:12px;margin-top:3px;font-weight:500}
+.cfg-line {min-height:32px}
+.cfg-line+.hint {margin-top:6px}
+.cfg-state {background:#f2f4fa;color:#606e87;font-size:11.5px;border-radius:5px;padding:2px 7px}
+.cfg-state.ready {background:#e3f8f1;color:#097858}
+.cfg-device {background:#f3f7ff;border:1px solid #e0eafa;border-radius:10px;padding:8px 14px 12px;margin:8px 0 16px;font-size:12px;color:#62728c}
+.cfg-device strong,.cfg-device b {font-weight:650;color:#2c3f5e;letter-spacing:.05px}
+.cfg-device strong {margin-left:3px;font-variant-numeric:tabular-nums}
+.cfg-gpu {min-width:0;max-width:68%;position:relative}
+.cfg-gpu select {max-width:100%;appearance:none;cursor:pointer;padding-right:23px;font-size:14px;font-weight:700;line-height:26px;color:#223455;text-overflow:ellipsis}
+.cfg-gpu svg {position:absolute;top:6px;right:1px;pointer-events:none}
+.cfg-meter {height:5px;background:#dce6f8;border-radius:5px;overflow:hidden;margin:6px 0 10px}
+.cfg-meter i {display:block;height:100%;background:#4a80ff;border-radius:inherit;transition:width .3s}
+.cfg-versions {flex-wrap:wrap;gap:3px 24px}
+.cfg-versions b {margin-left:3px}
+.cfg-paths {margin:10px 0 6px;display:grid;grid-template-columns:66px minmax(0,1fr);gap:6px;font-size:12px;color:var(--muted)}
+.cfg-paths code {line-height:1.5;color:#40516b;overflow-wrap:anywhere;user-select:text;font:12.5px/1.5 Consolas,monospace}
+.cfg-warning {color:#bf5123}
+.cfg-body .cfg-warning {margin:9px 0 2px;font-size:12px}
+.cfg-trust {margin:9px 0 13px;line-height:1.55;font-size:12px;color:#60738d;gap:6px}
+.cfg-row {min-height:59px;justify-content:space-between;gap:14px;font-weight:600}
+.cfg-row:not(:first-child) {border-top:1px solid #ecf0f6}
+.cfg-field {display:grid;grid-template-columns:108px minmax(0,1fr);align-items:center;min-height:46px;color:#495b75}
+.cfg-field select {width:100%;min-width:0;border:1px solid #d9e2ef;border-radius:7px;height:34px;padding:0 8px;color:#233652;text-overflow:ellipsis;cursor:pointer}
+.cfg-field select:hover {border-color:#97b7f3}
+.cfg-release {padding:13px 16px;margin:12px 0 18px;border-radius:10px;background:#f3f7ff;border:1px solid #dfe9fd}
+.cfg-release p {margin:6px 0 12px;white-space:pre-wrap;overflow-wrap:anywhere;color:#425474}
+.cfg-release .btn {margin-top:15px}
+.cfg-foot {height:auto;min-height:62px;padding-block:12px}
+.cfg-foot [role=status] {font-size:12px;min-width:0;align-items:flex-start;gap:7px;overflow-wrap:anywhere}
+.cfg-foot [role=status] span {max-height:72px;overflow:auto;white-space:pre-wrap;user-select:text}
+.cfg-foot [role=status] svg {margin-top:2px}
+.cfg-result {color:#3360a7}
+.cfg-result i {width:13px;height:13px;margin-top:2px;flex:none;border:2px solid #c8dcff;border-top-color:var(--blue);border-radius:50%;animation:cfg-spin .7s linear infinite}
+@keyframes cfg-spin {to{transform:rotate(360deg)}}

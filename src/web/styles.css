@@ -197,3 +197,12 @@ kbd {font:500 12px Manrope,sans-serif;color:#8999ae}
 .compute .engine:not(.selected) i {background:#a3adbd;box-shadow:none}
 @media(max-width:1300px){.memory{display:none!important}}
 @media(max-width:1130px){.app-bar nav {gap:10px}.app-bar nav button svg{display:none}}
+
+.runtime-path {display:grid;grid-template-columns:max-content 1fr;gap:12px 20px;margin-top:18px;color:#45556e;overflow-wrap:anywhere}
+.compute .engine.pending i {background:#dea44c;box-shadow:0 0 0 3px #fff4de}
+.run-zone {gap:6px}
+.queue-counter {padding:0 5px}
+.queue-counter span {display:none}
+@media(max-width:1400px){.queue-counter{display:none!important}}
+@media(max-width:1110px){.run-zone>.queue{display:none}}
+.node-item small.push {font-size:10px;color:#8391a7;letter-spacing:.02em}

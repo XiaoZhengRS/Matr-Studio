@@ -1,50 +1,72 @@
 # Matr Studio
 
-Windows 桌面创作工作台的交互设计版。使用 Rust、Tao 和 Wry 运行，通过系统 WebView2 显示中文节点画布。Cargo 编译和客户端运行均不需要 Node.js、npm、本地 HTTP 服务或在线 CDN。
+Windows x64 桌面创作客户端。Rust 负责原生窗口、CUDA 配置、工作流编译、推理进程、作品存储、云端请求与在线升级。界面由系统 WebView2 显示。构建和使用均无需 Node.js 或 npm。
 
-![Matr Studio 生图工作台](design/image-workspace.png)
+[下载 v0.2.0 安装包](https://code.matrcloud.com/matrix-cloud-create/matr-studio/-/raw/updates/Matr-Studio-0.2.0-x64-setup.exe) · [视频工作台](design/video-workspace.png) · [模型库](design/models.png) · [云端参数](design/verse-video.png)
 
-[视频工作台](design/video-workspace.png) · [模型库](design/models.png) · [云端视频参数](design/verse-video.png) · [Matr Verse 接入设计](design/matr-verse.md)
+![Matr Studio 生图工作台与本地生成结果](design/image-workspace.png)
 
-## 体验流程
+## 安装与首次运行
 
-1. 在工具栏切换 **生图** 与 **生视频**。两套工作流分别保存节点坐标、提示词、模型和生成参数。
-2. 在 **模型库** 导入单个文件或扫描目录。选择 **使用** 把底模带入画布。支持 `.safetensors`、`.gguf`、`.ckpt`、`.pt`、`.pth` 和 `.bin`。类型与系列按文件名及目录推测，可在模型库调整分类。
-3. 在模型节点的 **LoRA** 行点击加号，依次选取多个 LoRA。使用左右箭头逐项调整强度、开关或移除。也可以从节点库添加独立的 LoRA 节点。
-4. 拖动节点标题，连接同色端口。用滚轮缩放、空格加拖动平移、`F` 适应画布、`/` 搜索节点。`Ctrl+S` 保存，`Ctrl+O` 打开先前导出的 `.matr.json`。
-5. 点击 **运行演示** 查看进度、停止演示或在任务记录中恢复参数。预览支持放大、收藏和保存内置图片与静音视频。
-6. 切到 **云端算力**，检查将正向提示词带入 Matr Verse 场景模板后的字段。展开请求预览可查看 Rust 生成的请求体。切回本地保留原有设置。
+1. 安装 `Matr-Studio-0.2.0-x64-setup.exe`，默认位置为 `%LOCALAPPDATA%\Programs\Matr Studio`。安装程序检查 Microsoft Edge WebView2 Runtime。当前用户安装无需管理员权限。
+2. 使用本地算力需已有 NVIDIA 显卡和驱动、可信的 ComfyUI 安装及其 CUDA 版 PyTorch 环境，另备适配的模型权重。安装包不包含驱动、推理运行库或模型。只用云端时可跳过本地配置。
+3. 进入 **推理设置 → 本地推理**，核对显卡和运行路径，点击 **验证 CUDA**。客户端自动识别常见便携版、整合包和虚拟环境。没有找到时点击 **选择目录**，也可在启动前设置 `MATR_COMFY_ROOT` 和 `MATR_COMFY_PYTHON`，分别指向包含 `main.py` 的目录和 Python 可执行文件。
+4. 在 **模型库** 导入文件或扫描文件夹。首次发现引擎时自动索引其模型目录。文件名和目录用于推测系列及类别，请核对权重兼容性。选择 **使用**，再从 **LoRA 库** 点击 **叠加**，可逐层设置强度、启用或移除。移动权重后需重新导入和选择。
+5. 切换 **生图** 或 **生视频**，调整参数，点击 **运行** 或按 `Ctrl+Enter`。首次执行会要求确认运行路径。生成前的内置预览标为“示例”。完成后可在 **作品库** 放大、播放、收藏、另存或打开目录。在 **任务记录** 可检查错误和恢复配置。
 
-## 设计版边界
+### 本地推理范围
 
-| 功能 | 当前实现 |
+| 工作流 | 所需权重与行为 |
 | --- | --- |
-| 原生客户端 | Rust 控制窗口、文件选择、目录索引、工作流导入导出、状态保存、资源读取和云模板参数校验。 |
-| 本地模型与 LoRA | 只索引文件元数据，不复制或反序列化权重。LoRA 的叠加、权重和启用状态保存为配置。 |
-| 图像和视频 | 可编辑工作流及模拟任务。输出是内置样片，显存和进度为演示数据。尚未执行 GPU 推理。 |
-| 云端 | 对照 Matr Verse 的 `poster.ad` 和 `promo.video` 模板做本地请求预览。没有密钥采集、上传、远程执行或扣费。已核对的创作者 API 未提供直接运行本地节点图和自定义 LoRA 的接口。 |
+| SD 1.x、SDXL 生图 | 包含模型、CLIP 和 VAE 的整合底模。支持外部 VAE、多组 LoRA、正负向提示词、采样参数和批次。输出 PNG。 |
+| MiniMax H3 文生视频 | 扩散模型、匹配的 Qwen3-VL 文本编码器、H3 视频 VAE。固定正向引导和 24 fps，按 32 像素及 `17k + 5` 帧向上对齐。当前不支持 LoRA 或负向引导。输出静音 MP4。 |
+| Wan 2.1 文生视频 | 文生视频扩散模型、UMT5、Wan VAE。支持正负向条件、多组 LoRA，按 16 像素及 `4k + 1` 帧向上对齐。输出静音 MP4。 |
 
-工作台状态保存在 `%LOCALAPPDATA%\Matr Studio\studio.json`。项目、提示词、任务记录、模型相对路径和模板草稿以明文保存在本机。导出的工作流引用模型标识，不包含模型二进制。通过临时加载节点选取的参考素材只用于本次预览。
+**推理设置 → 模型组件** 可覆盖自动匹配的组件。推理只加载 `.safetensors`。其他可索引格式包括 `.gguf`、`.ckpt`、`.pt`、`.pth` 和 `.bin`。只有接入采样器和预览的支持节点参与计算，每个模式使用一个输出预览。标注“仅预览”的素材、解码、文本工具和后处理节点可用于编排草稿。
 
-## 构建
+Rust 以回环地址和临时端口启动独立的 ComfyUI Python 进程，禁用自定义节点和 API 节点。选择 GPU、CUDA 库搜索路径和低显存模式只影响该进程，不更改系统环境变量。驱动支持的 CUDA 版本、Toolkit 和 PyTorch 自带的运行库可能不同。无需单独安装 nvcc 才能使用已配好的 PyTorch。
 
-在 Windows x64 安装稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具和 Windows SDK，运行时需要 Microsoft Edge WebView2 Runtime。开发机已用 Rust 1.95 验证。
+默认完成后释放进程及其显存。关闭 **完成后自动释放显存** 可复用环境与加载路径一致的进程。可手动 **释放显存**，运行中点击 **停止** 也会释放。生视频自动开启低显存模式，大模型仍需足够的系统内存。显示的显存为整张显卡的总占用。
+
+### 工作流和数据
+
+拖动标题移动节点，连接同色端口，滚轮缩放，空格加拖动平移。`F` 适应画布，`/` 搜索，`Ctrl+S` 保存，`Ctrl+O` 打开导出的 `.matr.json`。跨机器导入工作流后需重新关联本机权重。
+
+- `%LOCALAPPDATA%\Matr Studio\studio.json` 明文保存工作流、提示词、模型元数据、设置、最近 50 条记录和云端草稿。`model-paths.json` 保留本机绝对路径，未复制原始模型。
+- `outputs` 保存本地产物和已下载的云端作品。`engine\<进程号>\worker.log` 记录引擎诊断信息。安装升级及卸载均保留数据目录。
+- 导出的工作流引用模型标识，不包含权重。分享前检查提示词和便签。
+
+## Matr Verse 云端算力
+
+打开 **云端算力**，填写已部署的创作者 API 根地址和工作区 API 密钥，或配对设置 `MATR_VERSE_BASE_URL` 和 `MATR_VERSE_API_KEY`。地址不含 `/v1`，Git 仓库地址仅供获取源码。密钥只用于当前会话。提交前请核对模板参数和计费提示。
+
+支持 `poster.ad` 和 `promo.video` 的提交、重试、轮询、分步审核、取消和下载。云端按模板参数执行，不上传本机权重、LoRA 或节点图。关闭面板后远端任务继续，重新打开可恢复跟踪。详见 [Matr Verse 对接说明](design/matr-verse.md)。
+
+## 在线升级
+
+打开 **设置 → 在线升级 → 检查更新**。默认通过 Git for Windows 读取本仓库的 `updates` 分支，需要已配置的仓库读取权限。面向未安装 Git 的环境，可把同一份签名清单与安装包部署到 HTTPS 站点，并将 `MATR_UPDATE_FEED` 设置为完整的 `https://…/latest.json` 地址。
+
+客户端使用内置 Ed25519 公钥验证清单，比较版本、平台与文件名。用户确认后再下载，核对长度与 SHA-256，随后退出并启动安装程序覆盖升级。此签名用于应用内验证。当前安装程序没有 Windows Authenticode 证书签名。
+
+## 构建与发布
+
+准备 Windows x64、Rust MSVC 稳定工具链、Visual Studio C++ 构建工具和 Windows SDK。安装程序需要 NSIS 3。Cargo 直接嵌入 `ui/` 资源，其中已包含浏览器使用的 React、React Flow、Lucide 和 Manrope，许可见 [ui/licenses](ui/licenses/)。
 
 ```powershell
-cargo test --release --locked
-cargo build --release --locked
-.\target\release\matr-studio.exe
+# 只在更改 src/web/ 后用独立原生 esbuild 刷新界面，并提交 ui/app.js 和 ui/app.css
+.\scripts\compile-view.ps1 -Compiler 'C:\Tools\esbuild.exe'
+cargo fmt --check
+cargo clippy --release --locked --all-targets --no-deps -- -D warnings
+.\scripts\package.ps1
+.\scripts\installer.ps1
 ```
 
-首次构建需能取得 Cargo 依赖，已有本机缓存可加 `--offline`。也可以运行 `.\scripts\package.ps1`，脚本会测试、构建并生成 `dist\Matr Studio.exe`。
+构建产物位于 `dist\`。发布前递增 `Cargo.toml` 版本号并重新构建。仅发布账户可使用匹配 `ui/update-public.key` 的 DPAPI 保护私钥。私钥保存在该账户的 `%LOCALAPPDATA%\Matr Studio Signing\`，请妥善保管签名账户与密钥，不要提交私钥或重新初始化已有产品。
 
-## 项目结构
+```powershell
+.\scripts\sign-update.ps1 -Notes '本版更新说明'
+```
 
-- `src/main.rs`、`src/assets.rs` 负责 Windows 窗口、内嵌资源和消息分发。限定页面来源，支持 WebM 分段读取。
-- `src/catalog.rs` 与 `src/storage.rs` 负责模型索引和原子保存。单次目录扫描上限为 2048 个模型、50000 个文件系统条目和 32 层目录。
-- `src/verse.rs` 构造模板请求，采用字段白名单隔离本地配置。
-- `src/web/` 为 WebView2 的 TSX、样式和交互源码。`ui/` 是 Cargo 直接嵌入的静态资源，含预打包的 React、React Flow、Lucide 和 Manrope，许可见 [ui/licenses](ui/licenses/)。
-- 修改视图源码时用独立原生 `esbuild.exe` 运行 `.\scripts\compile-view.ps1 -Compiler 'C:\Tools\esbuild.exe'`，将刷新后的 `ui/app.js`、`ui/app.css` 与源码一起提交，再运行 Cargo。常规构建不需要此工具。
-- [预览插画](src/assets/coast.png)和[模型封面](src/assets/covers.png)由内置图像生成工具制作，分别附[预览提示词](design/preview-prompt.md)和[封面提示词](design/covers-prompt.md)。[视频样片](src/assets/sea.webm)为程序绘制的海湾动画。仅重制视频素材时才需要 `scripts/render-sea.py`、C++ 编译器及 FFmpeg。
+将 `dist\latest.json` 和对应的 `Matr-Studio-<版本>-x64-setup.exe` 一起提交到独立的 `updates` 分支，推送后执行 [发布包回读测试](design/verification.md)。主分支只提交代码、构建资源与文档。
 
-[交互验证清单](design/verification.md)
+本版已在 RTX 4080 上通过 SD 1.5 生成、两组可控合成 LoRA 叠加、MiniMax H3 生成与显存释放验证。SDXL 和 Wan 2.1 尚未使用实际权重验证。云端测试使用本机模拟服务，正式部署仍需真实地址和工作区授权。

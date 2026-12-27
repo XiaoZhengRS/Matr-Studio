@@ -9,14 +9,16 @@ export const media = {image:'coast.png', video:'sea.webm'}
 export type MenuItem = { label:string; run:()=>void; icon?:LucideIcon; danger?:boolean; checked?:boolean; disabled?:boolean; key?:string }
 export type Menu = { x:number; y:number; items:MenuItem[]; width?:number }
 export type LibraryRequest = {kind: ModelKind | 'all'; node?:string; index?:number; add?:boolean }
+export type Product = {file:string;mode:Mode;url:string;time:number;bytes:number;width?:number;height?:number}
 export type StudioContext = {
-  models:LocalModel[]; mode:Mode; progress:number; starred:Record<Mode,boolean>
+  products:Product[]; latest:Partial<Record<Mode,Product>>; phase:string; h3:boolean; settings:()=>void
+  models:LocalModel[]; mode:Mode; progress:number; starred:Record<string,boolean>
   update:(id:string,data:Partial<Inputs>,group?:string)=>void
   menu:(e:MouseEvent,items:MenuItem[])=>void
   openMenu:(menu:Menu)=>void
   nodeMenu:(id:string,e:MouseEvent)=>void
   pick:(request:LibraryRequest)=>void
-  enlarge:(mode:Mode)=>void; star:(mode:Mode)=>void; editPrompt:(id:string)=>void
+  enlarge:(mode:Mode,product?:Product)=>void; star:(file:string)=>void; editPrompt:(id:string)=>void
   toast:(s:string)=>void; add:(kind:Kind)=>void
 }
 export const Studio=createContext<StudioContext>(null!)

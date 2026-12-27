@@ -9,17 +9,19 @@ import {
 import './styles.css'
 import './dialogs.css'
 import {
-  connect, demoModels, initialProject, newNode, readFlow, slim, spec, template, uid, type Flow, type FlowNode, type Inputs, type Kind, type Mode, type Output, type Project, type Signal
+  connect, initialProject, newNode, readFlow, slim, spec, template, uid, type Flow, type FlowNode, type Inputs, type Kind, type Mode, type Output, type Project, type Signal
 } from './workflows'
 import { Canvas, Side, arranged, fitOptions } from './Canvas'
-import { Studio, Modal, PopMenu, Switch, media, downloadMedia, type Menu, type MenuItem, type LibraryRequest } from './ui'
+import { Studio, Modal, PopMenu, Switch, media, downloadMedia, type Menu, type MenuItem, type LibraryRequest, type Product } from './ui'
 import { Library } from './Library'
 import { CloudDialog, type CloudDraft } from './Cloud'
 import { Results, type Job } from './Results'
-import type { LocalModel } from './catalog'
+import {formatSize, type LocalModel} from './catalog'
+import {Settings} from './Settings'
+import {defaults, hydrate, mergeInventory, miniMax, parameters, populate, type Config, type Runtime, type GPU} from './local'
 
 import { native, read, write, report } from './native'
-type Dialog='library'|'settings'|'cloud'|'history'|'gallery'|'prompt'|'rename'|'media'|'help'|null
+type Dialog='components'|'trust'|'library'|'settings'|'cloud'|'history'|'gallery'|'prompt'|'rename'|'media'|'help'|null
 function Logo(){
   return <div className="logo">
     <svg viewBox="0 0 36 32" width="34" height="31" fill="none" aria-hidden>
@@ -34,7 +36,18 @@ function StudioApp(){
   const api=useReactFlow<FlowNode>()
   const [project,setProject]=useState<Project>(()=>read('project',initialProject()))
   const mode=project.mode, flow=project[mode]
-  const [models,replaceModels]=useState<LocalModel[]>(()=>[...read<LocalModel[]>('models',[]),...demoModels])
+  const [models,replaceModels]=useState<LocalModel[]>(()=>read<LocalModel[]>('models',[]).filter(m=>!m.example))
+  const [options,setOptions]=useState<Config>(()=>({...defaults,...read('inference',{})}))
+  const [rt,runtime]=useState<Runtime>()
+  const [gpu,hardware]=useState<GPU>()
+  const [loaded,retained]=useState(false)
+  const [phase,stage]=useState('')
+  const [products,collection]=useState<Product[]>([])
+  const [viewing,view]=useState<Product>()
+  const [testing,testingNow]=useState(false)
+  const latest={image:products.find(p=>p.mode==='image'),video:products.find(p=>p.mode==='video')}
+  const h3=miniMax(project.video,models,options)
+  const card=gpu?.devices.find(d=>d.index===options.device)
   const [prefs,setPrefs]=useState(()=>read('prefs',{dots:true,map:true,save:true}))
   const [showSide,sidebar]=useState(innerWidth>=1170)
   const [find,search]=useState(0)
@@ -45,7 +58,7 @@ function StudioApp(){
   const [input,edit]=useState('')
   const [target,select]=useState('')
   const [display,show]=useState<Mode>('image')
-  const [starred,stars]=useState(()=>read('starred',{image:false,video:false}))
+  const [starred,stars]=useState<Record<string,boolean>>(()=>read('starred',{}))
   const [engine,compute]=useState<Output>('local')
   const [drafts,draft]=useState<Partial<Record<Mode,CloudDraft>>>(()=>read('drafts',{}))
   const [jobs,history]=useState<Job[]>(()=>read('jobs',[]))
@@ -81,6 +94,70 @@ function StudioApp(){
   useEffect(()=>{write('prefs',prefs)},[prefs])
   useEffect(()=>{write('starred',starred)},[starred])
   useEffect(()=>{write('drafts',drafts)},[drafts])
+
+  useEffect(()=>{write('inference',options)},[options])
+  useEffect(()=>{write('jobs',jobs)},[jobs])
+  function rememberModels(ms:LocalModel[]){
+    replaceModels(ms)
+    void write('models',ms)
+  }
+  async function scan(engineRoot=rt?.root){
+    if(!engineRoot)throw Error('请先选择 ComfyUI 目录')
+    const batch=await native<{added:LocalModel[];skipped:number}>('discover')
+    const merged=mergeInventory(read<LocalModel[]>('models',[]).filter(m=>!m.example),batch.added)
+    rememberModels(merged)
+    setProject(p=>populate(p,merged))
+    await write('scannedRoot',engineRoot)
+    return `已索引 ${merged.length} 个本地模型${batch.skipped?'，跳过 '+batch.skipped+' 项':''}`
+  }
+  async function detect(choose=false){
+    if(!choose)void native<GPU>('gpu').then(hardware).catch(report)
+    const found=await native<Runtime|null>(choose?'chooseRuntime':'runtime')
+    if(!found)return '已取消选择'
+    runtime(found)
+    if(!found.found)return found.message||'请指定带 CUDA 的 ComfyUI 环境'
+    if(read('scannedRoot','')!==found.root||choose)return scan(found.root)
+    return '已检测到本机 ComfyUI 环境'
+  }
+  async function probe(){
+    if(!rt?.found)throw Error('请先指定 ComfyUI 目录')
+    testingNow(true)
+    try{
+      const data=await native<{name:string;torch:string;comfy:string}>('probe',{trustedRoot:rt.root,trustedPython:rt.python,options:{device:options.device}})
+      await write('trustedRuntime',[rt.root,rt.python])
+      return `CUDA 可用 · ${data.name} · PyTorch ${data.torch} · ComfyUI ${data.comfy}`
+    }finally{testingNow(false);void refreshStatus()}
+  }
+  async function release(){
+    const r=await native<{canceled:boolean}>('release')
+    retained(false)
+    return r.canceled?'正在停止推理并释放显存':'已释放本地推理进程和显存'
+  }
+  const refreshProducts=()=>native<Product[]>('products').then(collection).catch(report)
+  async function refreshStatus(){
+    const s=await native<{loaded:boolean;phase:string;progress:number}>('localStatus')
+    retained(s.loaded);stage(s.phase);step(s.progress)
+  }
+  useEffect(()=>{detect().catch(report)},[])
+  useEffect(()=>{if(!dialog||dialog==='gallery'||dialog==='history')void refreshProducts()},[dialog])
+  useEffect(()=>{
+    let active=true
+    let timer=0
+    async function poll(){
+      try {
+        const value=await native<GPU>('gpu')
+        if(active)hardware(value)
+      }catch(e){if(active)report(e as Error)}
+      if(active)timer=window.setTimeout(poll,task||dialog==='settings'?2500:8000)
+    }
+    void poll()
+    return ()=>{active=false;clearTimeout(timer)}
+  },[task,dialog,loaded])
+  useEffect(()=>{
+    if(!task&&!loaded)return
+    const timer=setInterval(()=>refreshStatus().catch(report),task?500:5000)
+    return ()=>clearInterval(timer)
+  },[task,loaded])
 
   function change(fn:(current:Flow)=>Flow) {
     setProject(p=>({...p,[mode]:fn(p[mode])}))
@@ -122,6 +199,7 @@ function StudioApp(){
     let p=position??{x:center.x-spec(kind).width/2,y:center.y-132}
     if(!position)while(flow.nodes.some(n=>Math.abs(n.position.x-p.x)<10&&Math.abs(n.position.y-p.y)<10))p={x:p.x+26,y:p.y+26}
     const node=newNode(kind,p,mode)
+    if(kind==='model')node.data.model=hydrate(template(mode),mode,models).nodes[0].data.model
     node.data={...node.data,...preset}
     remember()
     change(f=>({...f,nodes:[...f.nodes.map(n=>({...n,selected:false})),{...node,selected:true}]}))
@@ -165,7 +243,18 @@ function StudioApp(){
   const pick=(r:LibraryRequest)=>{catalog(r);open('library')}
   const chosen=flow.nodes.find(n=>n.id===request.node)
   const used=[...project.image.nodes,...project.video.nodes].flatMap(n=>[n.data.model||'',...(n.data.layers||[]).map(l=>l.model)])
+  used.push(options.imageVae,options.h3Encoder,options.h3Vae,options.wanVae,options.wanEncoder)
   function apply(m:LocalModel){
+    if(!m.filename.toLowerCase().endsWith('.safetensors'))return toast('当前仅支持使用 safetensors 权重推理')
+    if(mode==='video'&&h3&&m.kind==='lora')return toast('MiniMax H3 暂不支持 LoRA，请选择 Wan 2.1')
+    if(m.kind==='vae'&&!chosen){
+      setOptions({...options,[mode==='image'?'imageVae':h3?'h3Vae':'wanVae']:m.id})
+      close();toast('已在推理设置中选用 '+m.name);return
+    }
+    if(m.kind==='checkpoint'&&mode==='image'&&m.component==='diffusion_model')
+      return toast('生图需要含 CLIP 和 VAE 的 SD 1.x 或 SDXL 整合底模')
+    if(m.kind==='checkpoint'&&mode==='video'&&['SD 1.5','SDXL','Wan 2.2'].includes(m.family))
+      return toast('请选择 MiniMax H3 或 Wan 2.1 文生视频底模')
     const item=chosen||flow.nodes.find(n=>n.data.kind===(m.kind==='vae'?'vae':'model'))
     const base=models.find(model=>model.id===item?.data.model)
     const mismatch=m.kind==='lora'&&base&&base.family!=='未识别'&&m.family!=='未识别'&&m.family!==base.family
@@ -177,51 +266,75 @@ function StudioApp(){
         else layers.unshift(layer)
         update(item.id,{layers})
       }else add('lora',undefined,{layers:[layer]})
-    }else if (item)update(item.id,{model:m.id})
+    }else if (item){
+      update(item.id,{model:m.id})
+      if(m.kind==='checkpoint'&&mode==='video'&&['MiniMax H3','Wan 2.1'].includes(m.family))
+        setOptions(p=>({...p,videoFamily:'auto'}))
+    }
     else add(m.kind==='vae'?'vae':'model',undefined,{model:m.id})
     close();if(mismatch){toast(`LoRA 系列为 ${m.family}，当前底模为 ${base.family}，请核对兼容性`);return}
     toast(`已选择 ${m.name}${engine==='cloud'?'，仅在本地工作流生效':''}`)
   }
-  function star(m:Mode){
+  function star(m:string){
     stars(s=>({...s,[m]:!s[m]}))
     toast(starred[m]?'已取消收藏':'已收藏，可在作品库中查看')
   }
-  function enlarge(m:Mode){show(m);open('media')}
+  function enlarge(m:Mode,product?:Product){view(product);show(m);open('media')}
   const assist=flow.nodes.find(n=>n.id===target)
   function findNodes(){sidebar(true);search(n=>n+1)}
   function arrange(){remember();change(f=>({...f,nodes:arranged(f,mode)}));fit()}
-  function launch(cloud?:CloudDraft){
-    if(task){toast('请等待当前演示完成');return}
-    if(!cloud&&!flow.nodes.length){toast('请先添加节点');return}
-    const start:Job={mode,id:uid(),flow:slim(flow),time:Date.now(),status:'done',cloud}
-    job(start);step(1)
-    toast(cloud?'正在演示云端任务，不会发出请求':'演示运行 · 使用内置样片，未执行模型推理')
+  function record(result:Job){
+    history(prev=>[result,...prev.filter(j=>!result.runId||j.runId!==result.runId)].slice(0,50))
   }
-  function finish(canceled=false){
-    if(!task)return
-    const updated:Job[]=[{...task,status:canceled?'canceled':'done'} as Job,...jobs].slice(0,25)
-    history(updated);write('jobs',updated);step(0);job(undefined)
-    if(!canceled&&!task.flow.nodes.some(n=>n.data.kind===(task.mode==='image'?'preview':'videoPreview')))enlarge(task.mode)
-    toast(canceled?'已停止演示':'演示完成 · 已保存到任务记录')
+  async function launch(confirmed=false){
+    if(!flow.nodes.length)return toast('请先添加节点')
+    if(!rt?.found||!card||!gpu?.available){open('settings');return}
+    const start:Job={mode,id:uid(),flow:slim(flow),time:Date.now(),status:'done',demo:false}
+    const args=parameters(mode,models,options,h3)
+    start.inference={...options}
+    if(mode==='video'&&'textEncoder' in args){
+      start.inference.videoFamily=args.videoFamily as Config['videoFamily']
+      start.inference[h3?'h3Vae':'wanVae']=args.vae??''
+      start.inference[h3?'h3Encoder':'wanEncoder']=args.textEncoder??''
+    }
+    if(mode==='video'&&(!('textEncoder' in args)||!args.vae||!args.textEncoder)){
+      open('components')
+      setTimeout(()=>toast('请在推理设置中选择文本编码器和视频 VAE'),100)
+      return
+    }
+    const trusted=read<string[]>('trustedRuntime',[])
+    if(!confirmed&&(trusted[0]!==rt.root||trusted[1]!==rt.python)){open('trust');return}
+    job(start);step(1);stage('检查模型和显卡')
+    try{
+      const response=await native<{products:Product[];seconds:number}>('localRun',{
+        trustedRoot:rt.root,trustedPython:rt.python,mode,options:args,flow:start.flow
+      })
+      record({...start,files:response.products.map(p=>p.file)})
+      await refreshProducts()
+      toast(`生成完成 · ${response.products.length} 个作品 · 推理 ${response.seconds.toFixed(1)} 秒`)
+    }catch(e){
+      const error=(e as Error).message
+      const canceled=/^已停止|^已取消/.test(error)
+      record({...start,status:canceled?'canceled':'failed',error})
+      toast(error)
+    }finally{
+      job(undefined);step(0);stage('');void refreshStatus().catch(report)
+    }
   }
-  useEffect(()=>{
-    if(!task)return
-    const timer=setInterval(()=>{
-      const pct=Math.floor((Date.now()-task.time)/(task.mode==='video'?64:41))
-      if(pct>=100){clearInterval(timer);finish()}else step(Math.max(1,pct))
-    },100)
-    return ()=>clearInterval(timer)
-  },[task])
   function run(){
-    if(task){finish(true);return}
+    if(testing)return toast('正在检测 CUDA')
+    if(task){release().then(toast).catch(report);return}
     if(engine==='cloud')open('cloud')
-    else launch()
+    else void launch()
   }
-  function applyCloud(d:CloudDraft,start=false){
-    draft(prev=>({...prev,[mode]:d}))
-    compute('cloud');close()
-    if(start)launch(d)
-    else toast('已切换到云端演示，本地节点参数已保留')
+  function applyCloud(d:CloudDraft){
+    draft(prev=>({...prev,[d.mode]:d}))
+    compute('cloud')
+  }
+  function cloudResult(d:CloudDraft,r:{runId:string;status:'done'|'failed'|'canceled';files:string[];error?:string}){
+    const previous=jobs.find(j=>j.runId===r.runId)
+    record({id:previous?.id??uid(),mode:d.mode,flow:previous?.flow??slim(project[d.mode]),time:previous?.time??Date.now(),cloud:d,demo:false,...r})
+    void refreshProducts()
   }
   function local(){compute('local');close();toast('已切换到本地算力')}
   function toggle(key:keyof typeof prefs){setPrefs(p=>({...p,[key]:!p[key]}))}
@@ -242,7 +355,7 @@ function StudioApp(){
     window.addEventListener('keydown',keyboard)
     return ()=>window.removeEventListener('keydown',keyboard)
   })
-  return <Studio.Provider value={{models,mode,progress:task?.mode===mode?progress:0,starred,update,menu:pop,openMenu:popup,nodeMenu,pick,enlarge,star,editPrompt:id=>{
+  return <Studio.Provider value={{models,mode,products,latest,phase,h3:mode==='video'&&h3,settings:()=>open('components'),progress:task?.mode===mode?progress:0,starred,update,menu:pop,openMenu:popup,nodeMenu,pick,enlarge,star,editPrompt:id=>{
     select(id);edit(flow.nodes.find(n=>n.id===id)?.data.prompt??'');open('prompt')
   },toast,add}}>
     <main>
@@ -257,12 +370,12 @@ function StudioApp(){
         </nav>
         <div className="system">
           <div className="compute" aria-label="算力选择">
-            <button className={'engine '+(engine==='local'?'selected':'')} onClick={local}><i/>本地算力</button>
+            <button className={'engine '+(engine==='local'?'selected'+(card&&rt?.found?'':' pending'):'')} onClick={local}><i/>本地算力</button>
             <button className={'engine '+(engine==='cloud'?'selected cloud':'')} onClick={()=>open('cloud')} title="Matr Verse 云端算力"><Cloud size={16}/>云端算力</button>
           </div>
-          {engine==='local'?<button className="memory" title="显存占用 · 设计演示数据" onClick={()=>open('settings')}>
-            显存 <span><i style={{width:(task?82:42)+'%'}}/></span><b>{task?'6.6':'3.4'} / 8.0 GB</b></button>:
-            <button className="memory" onClick={()=>open('cloud')}>Matr Verse · 演示</button>}
+          {engine==='local'?<button className="memory" title={card?card.name+' · 点击配置 CUDA':'配置本地环境'} onClick={()=>open('settings')}>
+            {card?<><span><i style={{width:(card.usedMiB/card.totalMiB*100)+'%'}}/></span><b>显存 {(card.usedMiB/1024).toFixed(1)} / {(card.totalMiB/1024).toFixed(1)} GiB</b></>:gpu?'检查 CUDA':'检测显卡…'}</button>:
+            <button className="memory" onClick={()=>open('cloud')}>Matr Verse</button>}
           <i className="sep"/>
           <button className="icon" title="帮助与快捷键" onClick={()=>open('help')}><CircleHelp size={19}/></button>
           <button className="icon" title="设置" onClick={()=>open('settings')}><Settings2 size={19}/></button>
@@ -277,7 +390,7 @@ function StudioApp(){
                 {label:'重命名',icon:Pencil,run:()=>rename()},
                 {label:'打开工作流',icon:FolderOpen,key:'Ctrl O',run:()=>importFile()},
                 {label:'导出 JSON',icon:FileJson,run:exportFile},
-                {label:'恢复示例',icon:RotateCcw,run:()=>{load(mode,template(mode));toast('已恢复示例，可撤销')}},
+                {label:'恢复示例',icon:RotateCcw,run:()=>{load(mode,hydrate(template(mode),mode,models));toast('已恢复示例，可撤销')}},
                 {label:'新建空白工作流',icon:FilePlus2,run:()=>load(mode,{name:'未命名工作流',nodes:[],edges:[]})}
               ])}><Workflow size={17}/><strong>{flow.name}</strong><ChevronDown size={14}/></button>
               <i className="sep"/>
@@ -293,9 +406,11 @@ function StudioApp(){
               <button className={mode==='video'?'chosen':''} onClick={()=>switchMode('video')}><Film size={16}/>生视频</button>
             </div>
             <div className="run-zone">
-              <button className="queue" title="任务记录" onClick={()=>open('history')}><ListVideo size={17}/><span>任务队列</span><b>{task?1:0}</b></button>
+              {loaded&&!task&&!testing?<button className="queue" title="释放本地模型和显存" onClick={()=>release().then(toast).catch(report)}><Monitor size={16}/>释放显存</button>:
+                <button className="queue" title="推理设置" onClick={()=>open('settings')}><Settings2 size={16}/><span>推理设置</span></button>}
+              <button className="queue queue-counter" title="任务记录" onClick={()=>open('history')}><ListVideo size={17}/><span>任务队列</span><b>{task?1:0}</b></button>
               <div className={'run '+(task?'stop':'')}>
-                <button title={task?'停止演示':'模拟运行工作流 (Ctrl+Enter)'} onClick={run}>{task?<><Square size={13} fill="currentColor"/>停止 {progress}%</>:<><Play size={14} fill="currentColor"/>运行演示</>}</button>
+                <button disabled={testing} title={task?'停止推理并释放显存':'运行工作流 (Ctrl+Enter)'} onClick={run}>{task?<><Square size={13} fill="currentColor"/>停止 {progress}%</>:<><Play size={14} fill="currentColor"/>{testing?'检测中':engine==='local'?'运行':'云端任务'}</>}</button>
                 <button title="运行方式" onClick={e=>pop(e,[
                   {label:'本地算力',icon:Monitor,checked:engine==='local',run:local},
                   {label:'Matr Verse 云端算力',icon:Cloud,checked:engine==='cloud',run:()=>open('cloud')}
@@ -319,13 +434,20 @@ function StudioApp(){
     {menu&&<PopMenu data={menu} close={()=>popup(undefined)}/>}
     {toastMsg&&<div role="status" className="toast" onClick={()=>say('')}>{toastMsg}</div>}
     {dialog==='library'&&<Library request={request} current={chosen?(request.index==null?chosen.data.model:chosen.data.layers?.[request.index].model):undefined}
-      setModels={ms=>{replaceModels(ms);void write('models',ms.filter(m=>!m.example))}} close={close} apply={apply} used={used}/>}
+      setModels={rememberModels} close={close} apply={apply} used={used}/>}
     {dialog==='cloud'&&<CloudDialog mode={mode} value={drafts[mode]} prompt={flow.nodes.find(n=>n.data.kind==='positive')?.data.prompt??''}
-      onSave={applyCloud} onRun={d=>applyCloud(d,true)} onLocal={local} onClose={close}/>}
+      onSave={applyCloud} onResult={cloudResult} onLocal={local} onClose={close}/>}
     {(dialog==='gallery'||dialog==='history')&&<Results view={dialog} jobs={jobs} close={close} restore={j=>{
       load(j.mode,j.flow)
-      if(j.cloud)applyCloud(j.cloud)
-      else local()
+      if(j.cloud){applyCloud(j.cloud);open('cloud')}
+      else {
+        if(j.inference){
+          const cfg=j.inference
+          setOptions(p=>j.mode==='image'?{...p,imageVae:cfg.imageVae}:
+            {...p,videoFamily:cfg.videoFamily,h3Vae:cfg.h3Vae,h3Encoder:cfg.h3Encoder,wanVae:cfg.wanVae,wanEncoder:cfg.wanEncoder})
+        }
+        local()
+      }
       toast('已恢复任务中的工作流')
     }}/>}
     {dialog==='rename'&&<Modal title={target?'重命名节点':'重命名工作流'} width={420} close={close}>
@@ -349,24 +471,29 @@ function StudioApp(){
       </div>
       <div className="modal-foot"><span className="hint">{input.length} 字符</span><button className="btn push" onClick={close}>取消</button><button className="btn primary" onClick={()=>{update(target,{prompt:input});close()}}>应用</button></div>
     </Modal>}
-    {dialog==='media'&&<Modal title={display==='image'?'夏日海风 · 示例图':'晴空海岸 · 示例视频'} width={display==='image'?680:1008} close={close}>
-      <div className="viewer">{display==='image'?<img src={media.image} alt="夏日海风"/>:<video controls muted loop autoPlay src={media.video}/>}</div>
-      <div className="modal-foot"><span className="hint">{display==='image'?'PNG · 1122 × 1402':'WebM · 960 × 540 · 24 fps · 4 秒'}</span>
-        <button className="btn push" onClick={()=>star(display)}><Heart size={16} fill={starred[display]?'#ef6076':'none'}/>{starred[display]?'已收藏':'收藏'}</button>
-        <button className="btn primary" onClick={()=>downloadMedia(display)}><Download size={16}/>下载</button></div>
+    {dialog==='media'&&<Modal title={viewing?.file??(display==='image'?'夏日海风 · 示例图':'晴空海岸 · 示例视频')} width={display==='image'?680:1008} close={close}>
+      <div className="viewer">{display==='image'?<img src={viewing?.url??media.image} alt={viewing?.file??'夏日海风'}/>:<video controls muted loop autoPlay src={viewing?.url??media.video}/>}</div>
+      <div className="modal-foot"><span className="hint">{viewing?formatSize(viewing.bytes):display==='image'?'PNG · 1122 × 1402':'WebM · 960 × 540 · 24 fps · 4 秒'}</span>
+        <button className="btn push" onClick={()=>star(viewing?.file??display)}><Heart size={16} fill={starred[viewing?.file??display]?'#ef6076':'none'}/>{starred[viewing?.file??display]?'已收藏':'收藏'}</button>
+        <button className="btn primary" onClick={()=>viewing?native('exportProduct',viewing.file).then(ok=>{if(ok)toast('作品已另存')}).catch(report):downloadMedia(display)}><Download size={16}/>另存为</button></div>
     </Modal>}
-    {dialog==='settings'&&<Modal title="工作台设置" icon={Settings2} close={close} width={492}>
-      <div className="modal-body settings">
-        <p><Monitor size={17}/>算力来源<button className="btn push" onClick={()=>open('cloud')}><Cloud size={15}/>配置 Matr Verse 云端</button></p>
-        {([['dots','显示画布点阵'],['map','显示小地图'],['save','在本机自动保存工作流']] as const).map(([k,label])=>
-          <p key={k}>{label}<span className="push"/><Switch value={prefs[k]} set={()=>toggle(k)} label={label}/></p>)}
-        <div className="note">设计预览版 · 显存和运行进度为演示数据。导入模型仅在本机建立索引，未接入推理引擎和云端服务。</div>
+    {dialog==='trust'&&<Modal title="确认本地推理环境" icon={Monitor} width={590} close={close}>
+      <div className="modal-body">
+        <div className="note">将启动以下目录中的 Python 与 ComfyUI 代码。请只运行你信任的安装。更换路径后将再次确认。</div>
+        <div className="runtime-path"><b>ComfyUI</b>{rt?.root}<b>Python</b>{rt?.python}</div>
+      </div>
+      <div className="modal-foot">
+        <button className="btn" onClick={()=>open('settings')}>更换环境</button><button className="btn push" onClick={close}>取消</button>
+        <button className="btn primary" onClick={()=>{void write('trustedRuntime',[rt?.root,rt?.python]);close();void launch(true)}}>确认并运行</button>
       </div>
     </Modal>}
+    {(dialog==='settings'||dialog==='components')&&<Settings initialTab={dialog==='components'?'models':'local'} rt={rt} gpu={gpu} options={options} setOptions={setOptions} prefs={prefs} toggle={toggle}
+      close={close} cloud={()=>open('cloud')} busy={!!task||testing} loaded={loaded} detect={detect} scan={()=>scan()} probe={probe}
+      release={release} models={models} h3={h3}/>}
     {dialog==='help'&&<Modal title="帮助与快捷键" icon={CircleHelp} width={468} close={close}>
       <div className="modal-body shortcuts">
         <div className="note">在节点库中点击或拖入节点，连接相同颜色的端口。双击标题可收起节点，右键打开节点菜单。</div>
-        {[['搜索节点','/'],['移动画布','空格 + 拖动'],['缩放画布','滚轮'],['适应画布','F'],['打开 / 保存','Ctrl + O / S'],['撤销 / 重做','Ctrl + Z / Y'],['删除选中项','Delete'],['运行演示','Ctrl + Enter']].map(([a,b])=>
+        {[['搜索节点','/'],['移动画布','空格 + 拖动'],['缩放画布','滚轮'],['适应画布','F'],['打开 / 保存','Ctrl + O / S'],['撤销 / 重做','Ctrl + Z / Y'],['删除选中项','Delete'],['运行工作流','Ctrl + Enter']].map(([a,b])=>
         <p key={a}>{a}<kbd className="push">{b}</kbd></p>)}
       </div>
     </Modal>}

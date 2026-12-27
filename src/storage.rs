@@ -46,7 +46,7 @@ pub fn load_state() -> Result<Value, String> {
 
 // Create the temporary file alongside its target. A failed write or rename
 // keeps the previous file intact, including on Windows when the target is open.
-fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let (temp, mut file) = loop {
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
