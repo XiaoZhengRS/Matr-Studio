@@ -3,9 +3,11 @@
 mod assets;
 mod catalog;
 mod cloud;
+mod downloads;
 mod engine;
 mod gpu;
 mod graph;
+mod hubs;
 mod outputs;
 #[cfg(test)]
 mod real_tests;
@@ -14,6 +16,7 @@ mod storage;
 mod upgrade;
 mod verse;
 mod video;
+mod weights;
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -37,10 +40,14 @@ struct Reply(u32, Result<Value, String>, bool);
 
 fn dispatch(action: &str, payload: Value) -> Result<Value, String> {
     match action {
+        "hub" => downloads::handle(&payload),
         "cloud" => cloud::handle(&payload),
         "version" => Ok(json!(env!("CARGO_PKG_VERSION"))),
         "checkUpdate" => upgrade::check(),
         "installUpdate" => {
+            if downloads::busy() {
+                return Err("请先完成或暂停模型下载".into());
+            }
             if engine::status()["busy"] == true {
                 return Err("请先完成或停止本地任务".into());
             }

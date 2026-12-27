@@ -67,7 +67,7 @@ fn extension(name: &str) -> Option<&str> {
 
 // std::os::windows::fs::MetadataExt::number_of_links is still unstable.
 #[cfg(windows)]
-fn single_link(file: &File) -> bool {
+pub(crate) fn single_link(file: &File) -> bool {
     use std::{ffi::c_void, os::windows::io::AsRawHandle};
     #[repr(C)]
     #[derive(Default)]
@@ -91,7 +91,7 @@ fn single_link(file: &File) -> bool {
 }
 
 #[cfg(unix)]
-fn single_link(file: &File) -> bool {
+pub(crate) fn single_link(file: &File) -> bool {
     use std::os::unix::fs::MetadataExt;
     file.metadata().is_ok_and(|meta| meta.nlink() == 1)
 }

@@ -1,4 +1,4 @@
-# Matr Studio 0.2.0 验证清单
+# Matr Studio 0.3.0 验证清单
 
 以下是复现步骤与预期结果。记录受测版本、显卡、驱动、模型系列和实际输出规格，分别标记通过、失败或缺少条件的项目。请使用独立测试账户或测试环境，避免覆盖日常工作流。
 
@@ -23,6 +23,20 @@ cargo test --release --locked
 | 导出 JSON 后用 `Ctrl+O` 打开，尝试连接不匹配的端口 | 节点、模型标识和有效连线可恢复。类型不匹配的连线被拒绝 |
 | 导入相同模型两次，扫描其所在目录，在未使用的条目上移除索引 | 同一文件不重复显示，源文件仍保留。模型系列由文件名等信息推断，需核对实际兼容性 |
 | 打开作品库，切换分类并收藏作品 | 没有输出时明确显示内置示例。已有本地输出时可按媒体类型和收藏筛选 |
+
+## 在线模型验证
+
+- 通过模型库和左侧入口分别进入，确认可以切换魔搭与 Hugging Face。输入普通关键词搜索，也可输入 `作者/仓库名` 或粘贴对应来源的主页。
+- 在独立测试环境，以 `Narsil/tiny-stable-diffusion-torch` 的 `text_encoder/pytorch_model.safetensors` 和 `katuni4ka/tiny-random-ltx-video` 的 `text_encoder/model.safetensors` 测试两边的小文件。检查文件大小、校验结果、类别以及重启后的来源标识。这些小文件仅用于下载测试。
+- 选定其他文件后暂停、退出并重启，通过 **定位文件** 继续，关闭面板后检查模型库。重复安装同一版本应复用已校验文件，清除索引应保留磁盘文件。
+- 对同一个文件重复下载，确认只保留一条记录。用无效令牌或错误来源的主页测试异常提示，不在日志和工作台状态中保存令牌。
+
+以下可选联网测试会查询两个公开平台，并将两份不足 1 MiB 的测试权重下载到临时目录，分两次读取后核对摘要和文件结构。
+
+```powershell
+cargo test --release --locked hubs::tests::public_metadata -- --ignored --exact --nocapture
+cargo test --release --locked downloads::tests::public_weights -- --ignored --exact --nocapture
+```
 
 ## 本地 CUDA 验证
 

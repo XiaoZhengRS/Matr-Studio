@@ -2,17 +2,28 @@
 
 Windows x64 桌面创作客户端。Rust 负责原生窗口、CUDA 配置、工作流编译、推理进程、作品存储、云端请求与在线升级。界面由系统 WebView2 显示。构建和使用均无需 Node.js 或 npm。
 
-[下载 v0.2.0 安装包](https://code.matrcloud.com/matrix-cloud-create/matr-studio/-/raw/updates/Matr-Studio-0.2.0-x64-setup.exe) · [视频工作台](design/video-workspace.png) · [模型库](design/models.png) · [云端参数](design/verse-video.png)
+[下载 v0.3.0 安装包](https://code.matrcloud.com/matrix-cloud-create/matr-studio/-/raw/updates/Matr-Studio-0.3.0-x64-setup.exe) · [视频工作台](design/video-workspace.png) · [模型库](design/models.png) · [云端参数](design/verse-video.png)
 
 ![Matr Studio 生图工作台与本地生成结果](design/image-workspace.png)
 
 ## 安装与首次运行
 
-1. 安装 `Matr-Studio-0.2.0-x64-setup.exe`，默认位置为 `%LOCALAPPDATA%\Programs\Matr Studio`。安装程序检查 Microsoft Edge WebView2 Runtime。当前用户安装无需管理员权限。
+1. 安装 `Matr-Studio-0.3.0-x64-setup.exe`，默认位置为 `%LOCALAPPDATA%\Programs\Matr Studio`。安装程序检查 Microsoft Edge WebView2 Runtime。当前用户安装无需管理员权限。
 2. 使用本地算力需已有 NVIDIA 显卡和驱动、可信的 ComfyUI 安装及其 CUDA 版 PyTorch 环境，另备适配的模型权重。安装包不包含驱动、推理运行库或模型。只用云端时可跳过本地配置。
 3. 进入 **推理设置 → 本地推理**，核对显卡和运行路径，点击 **验证 CUDA**。客户端自动识别常见便携版、整合包和虚拟环境。没有找到时点击 **选择目录**，也可在启动前设置 `MATR_COMFY_ROOT` 和 `MATR_COMFY_PYTHON`，分别指向包含 `main.py` 的目录和 Python 可执行文件。
-4. 在 **模型库** 导入文件或扫描文件夹。首次发现引擎时自动索引其模型目录。文件名和目录用于推测系列及类别，请核对权重兼容性。选择 **使用**，再从 **LoRA 库** 点击 **叠加**，可逐层设置强度、启用或移除。移动权重后需重新导入和选择。
+4. 在 **模型库** 导入文件、扫描文件夹，或选择 **在线模型** 下载。首次发现引擎时自动索引其模型目录。文件名和目录用于推测系列及类别，请核对权重兼容性。选择 **使用**，再从 **LoRA 库** 点击 **叠加**，可逐层设置强度、启用或移除。移动权重后需重新导入和选择。
 5. 切换 **生图** 或 **生视频**，调整参数，点击 **运行** 或按 `Ctrl+Enter`。首次执行会要求确认运行路径。生成前的内置预览标为“示例”。完成后可在 **作品库** 放大、播放、收藏、另存或打开目录。在 **任务记录** 可检查错误和恢复配置。
+
+### 在线模型
+
+1. 从左侧 **在线模型** 或 **模型库 → 在线模型** 进入。选择 **魔搭 ModelScope** 或 **Hugging Face**。输入关键词查看前 20 个结果，也可直接粘贴 `作者/仓库` 或模型主页的 HTTPS 地址。
+2. 打开仓库，选取一个 `.safetensors` 文件，核对分类、文件大小和剩余空间。默认根目录为 `%LOCALAPPDATA%\Matr Studio\models`，点击 **更改目录** 可以选择其他磁盘。客户端按分类写入 `checkpoints`、`loras`、`vae`、`text_encoders` 或 `controlnet` 子目录。
+3. 点击 **下载并安装**。关闭面板后下载继续。每次处理一个文件，暂停或重启后可在 **在线模型 → 定位文件** 找回上次任务。重新选择相同来源、文件版本、分类和目录即可继续下载。若服务端未接受分段请求，会从头下载。
+4. 下载成功后回到本地库，选用底模或添加 LoRA。文本编码器和 VAE 在 **推理设置 → 模型组件** 中选择。生图请使用兼容的完整 SD 底模。视频模型需分别下载对应的扩散模型、编码器和视频 VAE。分片文件不能单独推理，ControlNet 目前只支持索引。
+
+公开仓库可匿名访问。受限仓库需先在相应平台取得权限，然后在 **访问令牌** 中填写该平台的令牌。两个来源各自使用独立的临时令牌，退出面板后清除。中断后的受限下载可能需要重新填写。请自行核对所选模型的许可和使用条件。
+
+客户端按仓库返回的版本下载，校验文件大小、safetensors 结构及平台提供的 SHA-256，再将 `.part` 文件移入模型库。文件名附带来源与版本相关的短标识，同名文件不会覆盖。已安装文件可重新校验。`models-directory.json` 保存目录偏好，`model-transfer.json` 用于恢复最近一次任务，模型索引保留来源、仓库、路径和版本，不保存令牌。
 
 ### 本地推理范围
 

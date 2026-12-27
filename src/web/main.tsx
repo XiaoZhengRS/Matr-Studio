@@ -13,6 +13,7 @@ import {
 } from './workflows'
 import { Canvas, Side, arranged, fitOptions } from './Canvas'
 import { Studio, Modal, PopMenu, Switch, media, downloadMedia, type Menu, type MenuItem, type LibraryRequest, type Product } from './ui'
+import { useDownloads, downloading } from './download'
 import { Library } from './Library'
 import { CloudDialog, type CloudDraft } from './Cloud'
 import { Results, type Job } from './Results'
@@ -37,6 +38,7 @@ function StudioApp(){
   const [project,setProject]=useState<Project>(()=>read('project',initialProject()))
   const mode=project.mode, flow=project[mode]
   const [models,replaceModels]=useState<LocalModel[]>(()=>read<LocalModel[]>('models',[]).filter(m=>!m.example))
+  const downloads=useDownloads(replaceModels)
   const [options,setOptions]=useState<Config>(()=>({...defaults,...read('inference',{})}))
   const [rt,runtime]=useState<Runtime>()
   const [gpu,hardware]=useState<GPU>()
@@ -355,7 +357,7 @@ function StudioApp(){
     window.addEventListener('keydown',keyboard)
     return ()=>window.removeEventListener('keydown',keyboard)
   })
-  return <Studio.Provider value={{models,mode,products,latest,phase,h3:mode==='video'&&h3,settings:()=>open('components'),progress:task?.mode===mode?progress:0,starred,update,menu:pop,openMenu:popup,nodeMenu,pick,enlarge,star,editPrompt:id=>{
+  return <Studio.Provider value={{downloads,models,mode,products,latest,phase,h3:mode==='video'&&h3,settings:()=>open('components'),progress:task?.mode===mode?progress:0,starred,update,menu:pop,openMenu:popup,nodeMenu,pick,enlarge,star,editPrompt:id=>{
     select(id);edit(flow.nodes.find(n=>n.id===id)?.data.prompt??'');open('prompt')
   },toast,add}}>
     <main>
@@ -363,7 +365,7 @@ function StudioApp(){
         <Logo/>
         <nav>
           <button className="active" onClick={fit}><Workflow/>创作工作台</button>
-          <button onClick={()=>pick({kind:'all'})}><Box/>模型库</button>
+          <button onClick={()=>pick({kind:'all'})}><Box/>模型库{downloading(downloads.transfer)&&<i className="library-activity" title="正在下载模型"/>}</button>
           <button onClick={()=>pick({kind:'lora'})}><Layers/>LoRA 库</button>
           <button onClick={()=>open('history')}><History/>任务记录</button>
           <button onClick={()=>open('gallery')}><Images/>作品库</button>

@@ -206,3 +206,8 @@ kbd {font:500 12px Manrope,sans-serif;color:#8999ae}
 @media(max-width:1400px){.queue-counter{display:none!important}}
 @media(max-width:1110px){.run-zone>.queue{display:none}}
 .node-item small.push {font-size:10px;color:#8391a7;letter-spacing:.02em}
+
+.sidebar footer .online-btn {margin-bottom:8px;color:#235bed;background:#eff4ff;border-color:#d5e2ff}
+.sidebar footer .online-btn:hover {background:#e4edff}
+.app-bar nav .library-activity {width:6px;height:6px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 3px #e5eeff}
+.lib-bar .online-btn {min-width:108px}

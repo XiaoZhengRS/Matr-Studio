@@ -1,4 +1,4 @@
-import type { LocalModel } from './catalog'
+import { refreshedModel,type LocalModel } from './catalog'
 import type { Project, Mode, Flow } from './workflows'
 
 export type Runtime = {found:boolean;root?:string;python?:string;torch?:string;comfy?:string;message?:string}
@@ -27,7 +27,7 @@ export function mergeInventory(existing:LocalModel[],found:LocalModel[]){
     const old=merged.get(m.id)
     if(!old&&known.has(signature(m)))continue
     known.add(signature(m))
-    merged.set(m.id,{...m,kind:old?.kind??m.kind})
+    merged.set(m.id,{...refreshedModel(m,old),kind:old?.kind??m.kind})
   }
   return [...merged.values()]
 }

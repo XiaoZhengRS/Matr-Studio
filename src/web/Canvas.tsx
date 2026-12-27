@@ -8,6 +8,8 @@ import {
   Minus, MousePointer2, PanelLeftClose, PanelLeftOpen, Plus, Scan, Search, StickyNote,
   X, FolderInput, LockKeyhole, UnlockKeyhole
 } from './vendor'
+import { downloadLabel } from './download'
+import { Download } from './vendor'
 import { useStudio, type MenuItem } from './ui'
 import { StudioNode, Wire } from './Nodes'
 import { canConnect, groups, layout, spec, type Flow, type FlowNode, type Kind, type Mode } from './workflows'
@@ -16,7 +18,7 @@ const nodeTypes={studio:StudioNode}, edgeTypes={wire:Wire}
 const miniColors:Record<string,string>={violet:'#d7c8fb',mint:'#ace9d6',pink:'#ffc6d1',orange:'#ffdbb5',blue:'#afc9fc',sky:'#bee1fc',indigo:'#cbc9fa',yellow:'#fee6a7'}
 export const fitOptions={padding:{x:'3.5%',top:'9%',bottom:'14%'},maxZoom:1.18,minZoom:0.17} as const
 export function Side({toggle,find,compact}:{toggle:()=>void;find:number;compact:boolean}){
-  const {add,pick,mode}=useStudio()
+  const {add,pick,mode,downloads}=useStudio()
   const [query,search]=useState('')
   const [folded,setFold]=useState<string[]>(['工具'])
   const ref=useRef<HTMLInputElement>(null)
@@ -51,7 +53,10 @@ export function Side({toggle,find,compact}:{toggle:()=>void;find:number;compact:
       })}
       <div className="no-nodes">未找到匹配节点</div>
     </div>
-    <footer><button className="btn" onClick={()=>pick({kind:'all'})}><FolderInput size={16}/>导入本地模型</button></footer>
+    <footer>
+      <button className="btn online-btn" onClick={()=>pick({kind:'all',online:true})} title="从魔搭或 Hugging Face 下载模型"><Download size={15}/>{downloadLabel(downloads.transfer)}</button>
+      <button className="btn" onClick={()=>pick({kind:'all'})}><FolderInput size={16}/>导入本地模型</button>
+    </footer>
   </aside>
 }
 export function arranged(flow:Flow,mode:Mode) {

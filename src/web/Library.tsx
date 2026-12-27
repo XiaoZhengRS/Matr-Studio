@@ -1,7 +1,9 @@
+import { Online } from './Online'
+import { downloadLabel } from './download'
 import { native } from './native'
 import { useState } from './vendor'
-import { Box, Check, FolderPlus, HardDrive, Layers, Plus, Search, Trash2, Upload, X } from './vendor'
-import { formatSize, type LocalModel, type ModelKind } from './catalog'
+import { Box, Check, Download, FolderPlus, HardDrive, Layers, Plus, Search, Trash2, Upload, X } from './vendor'
+import { formatSize, refreshedModel, type LocalModel, type ModelKind } from './catalog'
 import { Cover, Modal, useStudio, type LibraryRequest } from './ui'
 import { kinds } from './workflows'
 
@@ -14,13 +16,15 @@ type Props={
   used:string[]
 }
 export function Library({request,close,apply,setModels,current,used}:Props){
-  const {models,toast}=useStudio()
+  const {models,toast,downloads}=useStudio()
+  const [online,browse]=useState(!!request.online)
+  const {transfer}=downloads
   const [kind,choose]=useState(request.kind)
   const [query,search]=useState('')
   const [report,result]=useState('')
   const [remove,confirm]=useState<string>()
   const [busy,setBusy]=useState(false)
-  const filtered=models.filter(m=>(kind==='all'||kind===m.kind)&&[m.name,m.family,m.filename,m.relativePath].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
+  const filtered=models.filter(m=>(kind==='all'||kind===m.kind)&&[m.name,m.family,m.filename,m.relativePath,m.origin?.repo,m.origin?.path].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
   const local=models.filter(m=>!m.example)
   const importing=kind!=='all'?kind:undefined
   async function ingest(fromFolder=false){
@@ -37,7 +41,7 @@ export function Library({request,close,apply,setModels,current,used}:Props){
       const originalKind=old.component==='diffusion_model'?'checkpoint':old.component
       const customized=originalKind&&old.kind!==originalKind
       const keepKind=used.includes(m.id)||((fromFolder||!importing)&&customized)
-      return {...m,kind:keepKind?old.kind:m.kind,relativePath:fromFolder?m.relativePath:old.relativePath||m.relativePath}
+      return {...refreshedModel(m,old),kind:keepKind?old.kind:m.kind,relativePath:fromFolder?m.relativePath:old.relativePath||m.relativePath}
     })
     const refreshed=fresh.filter(m=>known.has(m.id)).length
     const ids=new Set(fresh.map(m=>m.id))
@@ -48,13 +52,23 @@ export function Library({request,close,apply,setModels,current,used}:Props){
     }
     result(`新增 ${fresh.length-refreshed} 个模型${refreshed?'，刷新 '+refreshed+' 个':''}${batch.duplicates?'，重复 '+batch.duplicates+' 个':''}${batch.skipped?'，跳过 '+batch.skipped+' 项':''}${request.node&&fresh.length&&!fresh.some(m=>m.kind===kind)?'。当前分类没有匹配项，请在模型库中检查分类。':''}`)
   }
+  if(online)return <Modal title="在线模型" width={900} icon={Download} close={close}>
+    <Online preferred={kind} {...downloads} back={()=>{
+      if(transfer.state==='done'&&transfer.model){
+        if(!request.node)choose(transfer.model.kind)
+        if(request.node&&transfer.model.kind!==request.kind)result('已安装到'+kinds[transfer.model.kind]+'分类，可在模型库查看')
+      }
+      search('');browse(false)
+    }}/>
+  </Modal>
   const title=request.node?'选择'+(request.kind==='lora'?' LoRA':request.kind==='vae'?' VAE':'底模'):request.kind==='lora'?'LoRA 库':'模型库'
   return <Modal title={title} width={814} icon={kind==='lora'?Layers:Box} close={close}>
     <div className="model-library">
       <div className="lib-bar">
         <label className="search"><Search size={16}/><input placeholder="搜索名称、系列或文件名" value={query} onChange={e=>search(e.target.value)}/></label>
         <button className="btn push" disabled={busy} onClick={()=>ingest(true)}><FolderPlus size={16}/>扫描文件夹</button>
-        <button className="btn primary" disabled={busy} onClick={()=>ingest()}><Upload size={16}/>导入{importing?kinds[importing]:'模型'}</button>
+        <button className="btn" disabled={busy} onClick={()=>ingest()}><Upload size={16}/>导入{importing?kinds[importing]:'模型'}</button>
+        <button className="btn primary online-btn" disabled={busy} onClick={()=>browse(true)}><Download size={16}/>{downloadLabel(transfer)}</button>
       </div>
       <div className="lib-tabs">
         {request.node&&<span className="hint">共 {filtered.length} 个可选模型</span>}
@@ -70,7 +84,7 @@ export function Library({request,close,apply,setModels,current,used}:Props){
             <strong title={m.name}>{m.name}</strong>
             <small title={m.relativePath||m.filename}>{m.relativePath||m.filename}</small>
           </div>
-          <span className="tag">{m.example?'示例': '本地'}</span>
+          <span className="tag" title={m.origin?m.origin.repo+'/'+m.origin.path+' · '+m.origin.revision:undefined}>{m.origin?m.origin.provider==='hf'?'HF':'魔搭':'本地'}</span>
           <span className="meta">{m.family}<br/>{formatSize(m.size)}</span>
           {!m.example&&!request.node?<select title="模型分类" value={m.kind} onChange={e=>{
             if(used.includes(m.id)){toast('请先在画布中更换该模型');return}

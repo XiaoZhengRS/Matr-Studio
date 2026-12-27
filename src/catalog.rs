@@ -93,6 +93,17 @@ pub fn discover(roots: &[PathBuf]) -> Result<Value, String> {
     scan.register(&registry_path()?)
 }
 
+/// Publish a single verified download into the same registry as manual imports.
+pub fn install(path: &Path, root: &Path, kind: &str) -> Result<Value, String> {
+    let mut scan = Scan::default();
+    scan.visit(path, Some(root), Some(kind), 0);
+    let mut result = scan.register(&registry_path()?)?;
+    if !result["added"][0].is_object() {
+        return Err("模型文件已保存，索引失败，请重新扫描".into());
+    }
+    Ok(result["added"][0].take())
+}
+
 pub fn pick_models(folder: bool, preferred_kind: Option<String>) -> Result<Option<Value>, String> {
     let mut scan = Scan::default();
     let preferred = preferred_kind.as_deref().filter(|kind| {
@@ -335,7 +346,7 @@ fn infer_kind(value: &str) -> Option<&'static str> {
     }
 }
 
-fn infer_family(value: &str) -> Option<&'static str> {
+pub(crate) fn infer_family(value: &str) -> Option<&'static str> {
     let name = compact(value);
     let families = [
         ("minimaxh3", "MiniMax H3"),

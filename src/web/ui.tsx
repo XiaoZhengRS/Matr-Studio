@@ -8,9 +8,10 @@ const covers='covers.png'
 export const media = {image:'coast.png', video:'sea.webm'}
 export type MenuItem = { label:string; run:()=>void; icon?:LucideIcon; danger?:boolean; checked?:boolean; disabled?:boolean; key?:string }
 export type Menu = { x:number; y:number; items:MenuItem[]; width?:number }
-export type LibraryRequest = {kind: ModelKind | 'all'; node?:string; index?:number; add?:boolean }
+export type LibraryRequest = {kind: ModelKind | 'all'; node?:string; index?:number; add?:boolean; online?:boolean }
 export type Product = {file:string;mode:Mode;url:string;time:number;bytes:number;width?:number;height?:number}
 export type StudioContext = {
+  downloads:import("./download").Downloads
   products:Product[]; latest:Partial<Record<Mode,Product>>; phase:string; h3:boolean; settings:()=>void
   models:LocalModel[]; mode:Mode; progress:number; starred:Record<string,boolean>
   update:(id:string,data:Partial<Inputs>,group?:string)=>void

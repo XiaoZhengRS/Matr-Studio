@@ -996,6 +996,25 @@ kbd {
   color: #8391a7;
   letter-spacing: .02em;
 }
+.sidebar footer .online-btn {
+  margin-bottom: 8px;
+  color: #235bed;
+  background: #eff4ff;
+  border-color: #d5e2ff;
+}
+.sidebar footer .online-btn:hover {
+  background: #e4edff;
+}
+.app-bar nav .library-activity {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: 0 0 0 3px #e5eeff;
+}
+.lib-bar .online-btn {
+  min-width: 108px;
+}
 
 /* src/web/dialogs.css */
 .pop-menu {
@@ -2176,6 +2195,488 @@ input[type=range]::-moz-range-thumb {
 .preview-in > span.has-output {
   color: #138363;
   background: #e4f7ef;
+}
+
+/* src/web/online.css */
+.hub {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: min(544px, calc(90dvh - 58px));
+  overflow: auto;
+  --hub-pad:24px;
+  --hub-quiet:#657791 ;
+}
+.hub-row,
+.hub-link,
+.hub-sources,
+.hub-sources button,
+.hub-status strong,
+.hub-install label,
+.hub-install small,
+.hub-repo > small {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.hub small,
+.hub .hub-caption {
+  font-size: 12px;
+  color: var(--hub-quiet);
+}
+.hub-name,
+.hub-name small {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.hub-name {
+  flex: 1;
+  text-align: left;
+}
+.hub-name small {
+  margin-top: 3px;
+  font-weight: 500;
+}
+.hub-link {
+  flex: none;
+  gap: 5px;
+  color: #546988;
+  height: 30px;
+  border-radius: 5px;
+  font-size: 12.5px;
+}
+.hub-link:hover:not(:disabled),
+.hub-link[aria-expanded=true] {
+  color: var(--blue);
+}
+.hub-tools {
+  flex: none;
+  padding: 16px var(--hub-pad);
+  border-bottom: 1px solid #e9edf5;
+}
+.hub-sources {
+  background: #f1f4fa;
+  border: 1px solid #e9edf5;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 9px;
+}
+.hub-sources button {
+  height: 28px;
+  gap: 6px;
+  padding: 0 12px;
+  color: #556783;
+  border-radius: 6px;
+  font-size: 12.5px;
+}
+.hub-sources button:hover {
+  color: var(--blue);
+}
+.hub-sources button[aria-pressed=true] {
+  background: white;
+  box-shadow: 0 1px 4px #17315f22;
+  color: #2359dc;
+  font-weight: 700;
+}
+.hub-sources button:first-child svg {
+  color: #406ff2;
+}
+.hub-sources button:last-child svg {
+  color: #ca831d;
+}
+.hub-search > .hub-row {
+  margin-top: 13px;
+}
+.hub-search .search {
+  flex: 1;
+  background: white;
+  border-color: #dce3ef;
+  height: 38px;
+}
+.hub-search .search:focus-within {
+  border-color: #91b5ff;
+}
+.hub-search .search .icon {
+  margin-right: -6px;
+}
+.hub-search .btn {
+  min-width: 96px;
+  height: 38px;
+}
+.hub-token {
+  background: #f6f8fc;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+.hub-token .search {
+  height: 32px;
+}
+.hub-warning {
+  background: #fff5ea;
+  color: #9d5511;
+  font-size: 12px;
+  margin-top: 10px;
+  padding: 3px 9px;
+  border-radius: 7px;
+}
+.hub-warning span {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 56px;
+  overflow: auto;
+}
+.hub-browser {
+  flex: 1;
+  min-height: 148px;
+  overflow: auto;
+  padding: 0 var(--hub-pad);
+}
+.hub-browser .empty {
+  min-height: 140px;
+  height: 100%;
+  font-size: 12.5px;
+}
+.hub-loader {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #e0eaff;
+  border-top-color: var(--blue);
+  animation: hub-spin .7s linear infinite;
+}
+@keyframes hub-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+.hub-intro {
+  height: 100%;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  text-align: center;
+  padding: 16px 0;
+  min-height: 220px;
+}
+.hub-intro > div:first-child {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 60px;
+  background: #eff5ff;
+  border-radius: 19px;
+  color: #5481ee;
+  margin-bottom: 14px;
+}
+.hub-intro > div:first-child svg + svg {
+  position: absolute;
+  right: 4px;
+  bottom: 5px;
+  width: 23px;
+  height: 23px;
+  padding: 4px;
+  background: #4779f5;
+  color: white;
+  box-shadow: 0 0 0 3px #eef4ff;
+  border-radius: 8px;
+}
+.hub-intro h3 {
+  margin: 0 0 5px;
+  font-size: 16px;
+  letter-spacing: .06px;
+}
+.hub-intro p {
+  font-size: 12.5px;
+  color: var(--hub-quiet);
+}
+.hub-intro .hub-row {
+  margin-top: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.hub-intro button {
+  padding: 5px 12px;
+  background: #f4f7fc;
+  color: #415e88;
+  font-size: 12px;
+  border-radius: 7px;
+}
+.hub-intro button:hover {
+  color: var(--blue);
+  background: var(--tint-blue);
+}
+.hub-caption {
+  height: 46px;
+  border-bottom: 1px solid #edf1f7;
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+}
+.hub-caption .search {
+  height: 29px;
+  width: 160px;
+  margin-left: 4px;
+}
+.hub-caption .hub-link {
+  margin-right: 5px;
+  color: #3663bd;
+}
+.hub-caption strong {
+  color: #364a69;
+  font-size: 13px;
+  font-weight: 650;
+}
+.hub-repo,
+.hub-file {
+  width: 100%;
+  border-bottom: 1px solid #edf1f7;
+  gap: 12px;
+  padding: 0 10px;
+  min-height: 58px;
+  font-weight: 650;
+}
+.hub-repo > i {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 8px;
+  background: #eff4fd;
+  color: #5e7fbd;
+  display: grid;
+  place-items: center;
+}
+.hub-repo > small {
+  font-weight: 500;
+  gap: 5px;
+  min-width: 64px;
+  justify-content: flex-end;
+}
+.hub-repo > svg {
+  margin-left: 8px;
+  color: #95a7c2;
+}
+.hub-repo:hover,
+.hub-file:hover {
+  background: #f6f9ff;
+  color: #285dcc;
+}
+.hub-contents {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 263px;
+}
+.hub-contents > .hub-caption {
+  flex: none;
+}
+.hub-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 276px;
+  grid-template-rows: minmax(0, 1fr);
+  gap: 18px;
+  min-height: 0;
+  flex: 1;
+  padding: 12px 0 15px;
+}
+.hub-list {
+  overflow: auto;
+  min-width: 0;
+}
+.hub-file {
+  font-size: 12.5px;
+  gap: 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  min-height: 48px;
+  margin-bottom: 4px;
+}
+.hub-file > i {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 1px solid #c4cfdf;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.hub-file[aria-pressed=true] {
+  background: #f1f6ff;
+  border-color: #c9dcff;
+  color: #2459c0;
+}
+.hub-file[aria-pressed=true] > i {
+  background: var(--blue);
+  color: #fff;
+  border-color: var(--blue);
+}
+.hub-install {
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  padding: 16px;
+  gap: 13px;
+  background: #f7f9fd;
+  border-radius: 10px;
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+}
+.hub-install > strong {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+  font-size: 13px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: none;
+}
+.hub-install label {
+  font-size: 12px;
+  justify-content: space-between;
+  color: #435777;
+}
+.hub-install select {
+  cursor: pointer;
+  color: #293958;
+  width: 148px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #d8e1f0;
+}
+.hub-install small {
+  gap: 6px;
+}
+.hub-install small.hub-caution {
+  color: #9b5f1e;
+}
+.hub-install .btn {
+  width: 100%;
+  margin-top: auto;
+}
+.hub-status,
+.hub-destination {
+  border-top: 1px solid var(--line);
+  flex: none;
+  padding: 11px var(--hub-pad);
+  font-size: 12px;
+}
+.hub-destination {
+  background: #f8fafe;
+  color: #405574;
+}
+.hub-destination .hub-name {
+  color: var(--hub-quiet);
+  user-select: text;
+}
+.hub-destination .hub-link {
+  color: var(--blue);
+  margin-left: 12px;
+}
+.hub-status {
+  background: #fbfcff;
+  color: #315fbb;
+}
+.hub-status .hub-row {
+  min-height: 23px;
+}
+.hub-status .hub-name {
+  color: #546982;
+}
+.hub-status .btn {
+  font-size: 12px;
+  height: 28px;
+  padding: 0 10px;
+}
+.hub-status p {
+  color: var(--hub-quiet);
+  margin-top: 4px;
+  overflow-wrap: anywhere;
+  max-height: 56px;
+  overflow: auto;
+}
+.hub-status progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin: 5px 0 7px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+.hub-status progress::-webkit-progress-bar {
+  background: #e0e9fb;
+}
+.hub-status progress::-webkit-progress-value {
+  background: var(--blue);
+  transition: width .35s;
+}
+.hub-status progress:indeterminate::-webkit-progress-bar {
+  background:
+    linear-gradient(
+      90deg,
+      #e0e9fb 25%,
+      #729cf8 45%,
+      #e0e9fb 65%);
+  background-size: 220% 100%;
+  animation: hub-load 2s linear infinite;
+}
+@keyframes hub-load {
+  to {
+    background-position: -220% 0;
+  }
+}
+.hub-status.failed,
+.hub-status.failed p {
+  color: #b13734;
+}
+.hub-status.done {
+  color: #087854;
+}
+@media (max-height: 730px) {
+  .hub-tools {
+    padding-block: 10px;
+  }
+  .hub-search > .hub-row {
+    margin-top: 8px;
+  }
+  .hub-status,
+  .hub-destination {
+    padding-block: 7px;
+  }
+  .hub-contents {
+    min-height: 241px;
+  }
+  .hub-install {
+    padding: 11px;
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .hub {
+    --hub-pad:14px;
+  }
+  .hub-sources button {
+    padding: 0 7px;
+  }
+  .hub-files {
+    grid-template-columns: minmax(0, 1fr) 215px;
+    gap: 8px;
+  }
+  .hub-install select {
+    width: 118px;
+  }
+  .hub-repo > small,
+  .hub-destination small,
+  .hub-tools .sep {
+    display: none;
+  }
 }
 
 /* src/web/cloud.css */

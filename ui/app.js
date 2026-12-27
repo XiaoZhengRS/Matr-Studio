@@ -281,6 +281,68 @@
   }
   var report = (e) => notify(e.message);
 
+  // src/web/download.ts
+  var downloading = (t) => ["preparing", "downloading", "verifying"].includes(t.state);
+  var downloadLabel = (t) => t.state === "downloading" && t.total ? "下载中 " + Math.floor(100 * (t.received ?? 0) / t.total) + "%" : t.state === "preparing" ? "正在准备" : t.state === "paused" ? "下载已暂停" : t.state === "verifying" ? "正在校验" : "在线模型";
+  function useDownloads(setModels) {
+    const [transfer, show] = useState({ state: "idle" });
+    const ticket = useRef(0);
+    const running = useRef(false);
+    function accept(t) {
+      show(t);
+      const model = t.model;
+      if (t.state === "done" && model) {
+        const all = [model, ...read("models", []).filter((m) => m.id !== model.id && !m.example)];
+        setModels(all);
+        void write("models", all).then((ok) => {
+          if (ok) return native("hub", { op: "ack", id: model.id });
+        }).catch(report);
+        if (!document.querySelector(".hub")) notify("已加入本地模型库 · " + model.name);
+      }
+    }
+    useEffect(() => {
+      native("hub", { op: "status" }).then((t) => {
+        if (ticket.current === 0) accept(t);
+      }).catch(report);
+    }, []);
+    async function start(d) {
+      if (running.current) return;
+      const { provider, repo, path, kind } = d;
+      const attempt = ++ticket.current;
+      running.current = true;
+      show({ state: "preparing", provider, repo, path, kind });
+      let reading = false;
+      const timer = setInterval(async () => {
+        if (reading) return;
+        reading = true;
+        try {
+          const t = await native("hub", { op: "status" });
+          if (running.current && ticket.current === attempt && downloading(t)) show(t);
+        } catch (e) {
+          report(e);
+        } finally {
+          reading = false;
+        }
+      }, 380);
+      try {
+        const result = await native("hub", { op: "start", ...d });
+        accept(result);
+        if (result.state === "failed" && !document.querySelector(".hub")) notify(result.error ?? "模型下载失败");
+      } catch (e) {
+        show({ state: "failed", provider, repo, path, kind, error: e.message });
+      } finally {
+        clearInterval(timer);
+        running.current = false;
+      }
+    }
+    function cancel() {
+      native("hub", { op: "pause" }).then((ok) => {
+        if (ok) notify("正在暂停，将保留已下载的部分");
+      }).catch(report);
+    }
+    return { transfer, start, cancel };
+  }
+
   // src/web/ui.tsx
   var covers = "covers.png";
   var media = { image: "coast.png", video: "sea.webm" };
@@ -444,6 +506,10 @@
       unit++;
     }
     return `${Number(bytes.toFixed(unit >= 3 ? 2 : 1))} ${units[unit]}`;
+  }
+  function refreshedModel(m, old) {
+    if (!old?.origin || old.id !== m.id || old.size !== m.size) return m;
+    return { ...m, name: old.name, component: old.component, family: old.family, origin: old.origin };
   }
 
   // src/web/Nodes.tsx
@@ -707,7 +773,7 @@
   var miniColors = { violet: "#d7c8fb", mint: "#ace9d6", pink: "#ffc6d1", orange: "#ffdbb5", blue: "#afc9fc", sky: "#bee1fc", indigo: "#cbc9fa", yellow: "#fee6a7" };
   var fitOptions = { padding: { x: "3.5%", top: "9%", bottom: "14%" }, maxZoom: 1.18, minZoom: 0.17 };
   function Side({ toggle, find, compact }) {
-    const { add, pick, mode } = useStudio();
+    const { add, pick, mode, downloads } = useStudio();
     const [query, search] = useState("");
     const [folded, setFold] = useState(["工具"]);
     const ref = useRef(null);
@@ -753,7 +819,7 @@
           draft ? /* @__PURE__ */ MatrUI.createElement("small", { className: "push" }, "仅预览") : /* @__PURE__ */ MatrUI.createElement(GripVertical, { className: "push", size: 14 })
         );
       }));
-    }), /* @__PURE__ */ MatrUI.createElement("div", { className: "no-nodes" }, "未找到匹配节点")), /* @__PURE__ */ MatrUI.createElement("footer", null, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: () => pick({ kind: "all" }) }, /* @__PURE__ */ MatrUI.createElement(FolderInput, { size: 16 }), "导入本地模型")));
+    }), /* @__PURE__ */ MatrUI.createElement("div", { className: "no-nodes" }, "未找到匹配节点")), /* @__PURE__ */ MatrUI.createElement("footer", null, /* @__PURE__ */ MatrUI.createElement("button", { className: "btn online-btn", onClick: () => pick({ kind: "all", online: true }), title: "从魔搭或 Hugging Face 下载模型" }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 15 }), downloadLabel(downloads.transfer)), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: () => pick({ kind: "all" }) }, /* @__PURE__ */ MatrUI.createElement(FolderInput, { size: 16 }), "导入本地模型")));
   }
   function arranged(flow, mode) {
     const slots = layout(mode);
@@ -875,15 +941,251 @@
     } }, /* @__PURE__ */ MatrUI.createElement(Plus, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("button", { title: "添加便签", onClick: () => add("note") }, /* @__PURE__ */ MatrUI.createElement(StickyNote, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { title: "自动排列", onClick: arrange }, /* @__PURE__ */ MatrUI.createElement(LayoutGrid, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("i", null), /* @__PURE__ */ MatrUI.createElement("button", { title: locked ? "解锁位置" : "锁定位置", className: locked ? "current" : "", onClick: () => lock(!locked) }, locked ? /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 17 }) : /* @__PURE__ */ MatrUI.createElement(UnlockKeyhole, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("button", { title: "小地图", className: map ? "toggled" : "", onClick: toggleMap }, /* @__PURE__ */ MatrUI.createElement(Map2, { size: 18 }))));
   }
 
+  // src/web/Online.tsx
+  var providers = { modelscope: "魔搭 ModelScope", hf: "Hugging Face" };
+  var directories = {
+    checkpoint: "checkpoints",
+    lora: "loras",
+    vae: "vae",
+    text_encoder: "text_encoders",
+    controlnet: "controlnet"
+  };
+  var labels = {
+    idle: "",
+    preparing: "正在准备",
+    downloading: "正在下载",
+    verifying: "正在校验",
+    done: "已加入本地模型库",
+    paused: "已暂停",
+    failed: "下载失败"
+  };
+  var counts = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1 });
+  var direct = (q) => /^https?:\/\//i.test(q) || /^[^/\s]+\/[^/\s]+\/?$/.test(q);
+  var filename = (path) => path.split("/").pop();
+  var sharded = (path) => /-\d+-of-\d+\.safetensors$/i.test(path);
+  function infer(file, preferred) {
+    const match = (value) => {
+      if (/control[-_ ]?net/i.test(value)) return "controlnet";
+      if (/lora|lycoris/i.test(value)) return "lora";
+      if (/text[-_ ]?encoder|umt5|clip_[gl]|qwen3vl/i.test(value)) return "text_encoder";
+      if (/vae|^ae\.safetensors$/i.test(value)) return "vae";
+      if (/checkpoints?\/|diffusion_models?\/|unet\//i.test(value)) return "checkpoint";
+    };
+    return match(file.path) ?? match(file.repo) ?? (preferred === "all" ? "checkpoint" : preferred);
+  }
+  function Status({ transfer: t, back, cancel, locate }) {
+    if (t.state === "idle") return null;
+    const progress = t.total ? Math.min(100, 100 * (t.received ?? 0) / t.total) : 0;
+    const busy = ["preparing", "downloading", "verifying"].includes(t.state);
+    const text = t.state === "failed" ? t.error || "请重新选择文件后重试" : t.state === "done" ? (t.verified ? "SHA-256 校验通过" : "已完成文件检查") + (t.model ? " · " + kinds[t.model.kind] : "") : t.state === "paused" ? "重新选择同一文件和目录可续传" : t.state === "verifying" ? "检查文件完整性，请稍候" : [formatSize(t.received ?? 0) + (t.total ? " / " + formatSize(t.total) : ""), t.speed ? formatSize(t.speed) + "/s" : "", "关闭面板后继续下载"].filter(Boolean).join("  ·  ");
+    return /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-status " + t.state }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, /* @__PURE__ */ MatrUI.createElement("strong", { role: "status" }, t.state === "done" ? /* @__PURE__ */ MatrUI.createElement(Check, { size: 16 }) : t.state === "failed" ? /* @__PURE__ */ MatrUI.createElement(Info, { size: 16 }) : null, labels[t.state]), /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: [t.repo, t.path].filter(Boolean).join("/") }, t.path && filename(t.path)), t.state === "downloading" && !!t.total && /* @__PURE__ */ MatrUI.createElement("b", null, progress.toFixed(1), "%"), (t.state === "preparing" || t.state === "downloading") && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: cancel }, /* @__PURE__ */ MatrUI.createElement(Pause, { size: 13 }), "暂停"), t.state === "done" && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: back }, "返回本地库"), locate && (t.state === "paused" || t.state === "failed") && /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", onClick: locate }, "定位文件")), busy && /* @__PURE__ */ MatrUI.createElement("progress", { max: 100, value: t.total && t.state === "downloading" ? progress : void 0, "aria-label": "模型下载进度" }), /* @__PURE__ */ MatrUI.createElement("p", { title: text }, text));
+  }
+  function Online({ preferred, back, transfer, start, cancel }) {
+    const [provider, source] = useState(() => (transfer.provider ?? read("hubProvider", "modelscope")) === "hf" ? "hf" : "modelscope");
+    const [q, query] = useState("");
+    const [credentials, showCredentials] = useState(false);
+    const [tokens, setTokens] = useState({ modelscope: "", hf: "" });
+    const [directory, folder] = useState();
+    const [folderError, setFolderError] = useState("");
+    const [choosing, choose] = useState(false);
+    const [result, results] = useState();
+    const [listing, open] = useState();
+    const [selected, select] = useState();
+    const [kind, category] = useState(preferred === "all" ? "checkpoint" : preferred);
+    const [error, warn] = useState("");
+    const [pending2, loading] = useState("");
+    const [filter, refine] = useState("");
+    const request = useRef(0);
+    const scroll = useRef(null);
+    const token = tokens[provider].trim();
+    const busy = ["preparing", "downloading", "verifying"].includes(transfer.state);
+    const match = selected && transfer.repo === selected.repo && transfer.path === selected.path && transfer.provider === provider;
+    const same = match && (!transfer.kind || transfer.kind === kind);
+    const resume = same && transfer.state === "paused";
+    const installed = same && transfer.state === "done" && transfer.model?.origin?.revision === selected?.revision;
+    const missingSpace = selected && directory?.free != null && selected.size - (same ? transfer.received ?? 0 : 0) > directory.free;
+    const visible = listing?.files.filter((file) => file.path.toLowerCase().includes(filter.trim().toLowerCase())) ?? [];
+    const installKind = busy ? transfer.kind : selected ? kind : void 0;
+    const installPath = directory?.path && installKind ? directory.path.replace(/[\\/]+$/, "") + "\\" + directories[installKind] : directory?.path;
+    const canLocate = transfer.repo && transfer.path && !match && !pending2 && (transfer.provider === "hf" || transfer.provider === "modelscope");
+    const term = q.trim();
+    const suggestions = preferred === "lora" ? ["SDXL LoRA", "Wan LoRA", "SD 1.5 LoRA"] : ["SDXL", "Stable Diffusion 1.5", "Wan 2.1", "MiniMax H3", "LoRA"];
+    async function getFolder(op) {
+      choose(true);
+      try {
+        const selected2 = await native("hub", { op });
+        if (selected2) {
+          folder(selected2);
+          setFolderError("");
+        }
+      } catch (e) {
+        setFolderError(e.message);
+      } finally {
+        choose(false);
+      }
+    }
+    useEffect(() => () => {
+      request.current++;
+    }, []);
+    useEffect(() => {
+      void getFolder("directory");
+    }, [transfer.model?.id]);
+    function reset(next) {
+      request.current++;
+      source(next);
+      void write("hubProvider", next);
+      results(void 0);
+      open(void 0);
+      select(void 0);
+      showCredentials(false);
+      warn("");
+      loading("");
+    }
+    function pick(file, from) {
+      select(file);
+      const existing = transfer.provider === from && transfer.repo === file.repo && transfer.path === file.path;
+      category(existing && transfer.kind ? transfer.kind : infer(file, preferred));
+    }
+    async function fetchList(op, value, from = provider, target) {
+      const id2 = ++request.current;
+      warn("");
+      loading(op === "search" ? "正在搜索模型…" : "正在读取仓库文件…");
+      select(void 0);
+      open(void 0);
+      refine("");
+      if (op === "search") results(void 0);
+      try {
+        const auth = { op, provider: from, token: tokens[from].trim() };
+        if (op === "search") {
+          const { items } = await native("hub", { ...auth, q: value });
+          if (id2 === request.current) results({ term: value, items });
+        } else {
+          const { files } = await native("hub", { ...auth, repo: value });
+          if (id2 !== request.current) return;
+          open({ repo: files[0]?.repo || value, files });
+          const file = files.find((f) => f.path === target) ?? files.find((f) => !sharded(f.path) && infer(f, "all") === preferred) ?? files.find((f) => !sharded(f.path)) ?? files[0];
+          if (target && !files.some((f) => f.path === target)) warn("文件已从仓库移除，请重新选择。");
+          else if (file) pick(file, from);
+        }
+      } catch (e) {
+        if (id2 === request.current) warn(e.message);
+      } finally {
+        if (id2 === request.current) {
+          loading("");
+          if (scroll.current) scroll.current.scrollTop = 0;
+        }
+      }
+    }
+    function submit(value) {
+      if (!value || pending2) return;
+      if (/^https?:\/\//i.test(value)) {
+        try {
+          const url = new URL(value);
+          if (url.username || url.password || url.protocol !== "https:") throw Error();
+          const host2 = url.hostname.replace(/^www\./, "");
+          const owner = host2 === "huggingface.co" || host2 === "hf.co" ? "hf" : host2 === "modelscope.cn" ? "modelscope" : null;
+          if (owner && owner !== provider) {
+            warn("请先切换来源至 " + providers[owner] + "，再打开此仓库。");
+            return;
+          }
+          value = value.split(/[?#]/, 1)[0];
+        } catch {
+          warn("请粘贴不含凭据的 HTTPS 模型主页地址。");
+          return;
+        }
+      }
+      if (direct(value)) {
+        results(void 0);
+        void fetchList("files", value);
+      } else void fetchList("search", value);
+    }
+    function locate() {
+      if (!canLocate) return;
+      const from = transfer.provider;
+      reset(from);
+      query(transfer.repo);
+      void fetchList("files", transfer.repo, from, transfer.path);
+    }
+    function install(file) {
+      start({ provider, repo: file.repo, path: file.path, kind, token });
+    }
+    return /* @__PURE__ */ MatrUI.createElement("section", { className: "hub" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-tools" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "hub-link", onClick: back }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 16 }), "本地模型库"), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-sources", role: "group", "aria-label": "下载来源" }, Object.keys(providers).map((p) => /* @__PURE__ */ MatrUI.createElement(
+      "button",
+      {
+        key: p,
+        "aria-pressed": provider === p,
+        onClick: () => {
+          if (p !== provider) reset(p);
+        }
+      },
+      p === "hf" ? /* @__PURE__ */ MatrUI.createElement(Heart, { size: 15 }) : /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 16 }),
+      providers[p]
+    ))), /* @__PURE__ */ MatrUI.createElement("button", { className: "hub-link push", "aria-expanded": credentials, onClick: () => showCredentials(!credentials) }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 15 }), token ? "已填写令牌" : "访问令牌")), /* @__PURE__ */ MatrUI.createElement("form", { className: "hub-search", onSubmit: (e) => {
+      e.preventDefault();
+      submit(term);
+    } }, credentials && /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-token" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "search" }, /* @__PURE__ */ MatrUI.createElement(LockKeyhole, { size: 14 }), /* @__PURE__ */ MatrUI.createElement(
+      "input",
+      {
+        type: "password",
+        "aria-label": providers[provider] + " 访问令牌",
+        autoComplete: "new-password",
+        value: tokens[provider],
+        onChange: (e) => setTokens({ ...tokens, [provider]: e.target.value }),
+        placeholder: providers[provider] + " 访问令牌（可选）",
+        spellCheck: false,
+        maxLength: 4096
+      }
+    ), token && /* @__PURE__ */ MatrUI.createElement("button", { type: "button", className: "icon", title: "清除令牌", onClick: () => setTokens({ ...tokens, [provider]: "" }) }, /* @__PURE__ */ MatrUI.createElement(X, { size: 15 }))), /* @__PURE__ */ MatrUI.createElement("small", null, "仅用于所选来源，离开此面板后清除")), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "search" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 17 }), /* @__PURE__ */ MatrUI.createElement(
+      "input",
+      {
+        "aria-label": "搜索在线模型",
+        autoFocus: true,
+        spellCheck: false,
+        value: q,
+        maxLength: 512,
+        onChange: (e) => query(e.target.value),
+        placeholder: "输入关键词、作者/仓库名，或粘贴模型主页地址"
+      }
+    ), q && /* @__PURE__ */ MatrUI.createElement("button", { type: "button", title: "清空搜索", className: "icon", onClick: () => {
+      query("");
+      reset(provider);
+    } }, /* @__PURE__ */ MatrUI.createElement(X, { size: 15 }))), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: !term || !!pending2 }, direct(term) ? "打开仓库" : "搜索"))), error && /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-warning", role: "alert" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 15 }), /* @__PURE__ */ MatrUI.createElement("span", null, error), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "关闭提示", onClick: () => warn("") }, /* @__PURE__ */ MatrUI.createElement(X, { size: 15 })))), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-browser", ref: scroll }, pending2 ? /* @__PURE__ */ MatrUI.createElement("div", { className: "empty", role: "status" }, /* @__PURE__ */ MatrUI.createElement("i", { className: "hub-loader" }), pending2) : listing ? /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-contents" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-caption" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "hub-link", onClick: () => {
+      select(void 0);
+      open(void 0);
+      warn("");
+    } }, /* @__PURE__ */ MatrUI.createElement(ChevronLeft, { size: 15 }), result ? "搜索结果" : "返回"), /* @__PURE__ */ MatrUI.createElement("strong", { className: "hub-name", title: listing.repo }, listing.repo), /* @__PURE__ */ MatrUI.createElement("span", null, listing.files.length, " 个文件"), listing.files.length > 4 && /* @__PURE__ */ MatrUI.createElement("label", { className: "search" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 14 }), /* @__PURE__ */ MatrUI.createElement("input", { "aria-label": "筛选文件", placeholder: "筛选文件", value: filter, onChange: (e) => {
+      const next = e.target.value;
+      refine(next);
+      if (selected && !selected.path.toLowerCase().includes(next.trim().toLowerCase())) select(void 0);
+    } }))), listing.files.length ? /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-files" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-list", role: "group", "aria-label": "仓库文件" }, visible.map((file) => /* @__PURE__ */ MatrUI.createElement(
+      "button",
+      {
+        key: file.path,
+        className: "hub-row hub-file",
+        "aria-pressed": file === selected,
+        onClick: () => pick(file, provider),
+        title: file.path
+      },
+      /* @__PURE__ */ MatrUI.createElement("i", null, file === selected && /* @__PURE__ */ MatrUI.createElement(Check, { size: 11 })),
+      /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name" }, filename(file.path), file.path.includes("/") && /* @__PURE__ */ MatrUI.createElement("small", null, file.path.slice(0, file.path.lastIndexOf("/")))),
+      /* @__PURE__ */ MatrUI.createElement("small", null, file.size ? formatSize(file.size) : "大小未知")
+    )), !visible.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, "没有匹配的文件")), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-install" }, selected ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("strong", { title: selected.path }, filename(selected.path)), /* @__PURE__ */ MatrUI.createElement("label", null, "模型分类", /* @__PURE__ */ MatrUI.createElement("select", { value: kind, onChange: (e) => category(e.target.value) }, Object.entries(kinds).map(([k, v]) => /* @__PURE__ */ MatrUI.createElement("option", { key: k, value: k }, v)))), /* @__PURE__ */ MatrUI.createElement("small", { title: selected.sha256 || "" }, /* @__PURE__ */ MatrUI.createElement(Info, { size: 14 }), selected.sha256 ? "完成后核对 SHA-256" : "来源未提供 SHA-256"), sharded(selected.path) ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "这是分片权重，单个文件无法直接推理。") : kind === "controlnet" ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "当前工作流仅支持索引 ControlNet。") : kind === "checkpoint" && /(^|\/)(unet|transformer|diffusion_models)\//i.test(selected.path) ? /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "这是独立扩散模型，不能作为 SD 整合底模使用。") : null, missingSpace && /* @__PURE__ */ MatrUI.createElement("small", { className: "hub-caution" }, "剩余空间可能不足，续传时会重新检查。"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", onClick: () => install(selected), disabled: busy || choosing || !directory }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 15 }), installed ? "重新校验" : resume ? "继续下载" : same && transfer.state === "failed" ? "重新尝试" : "下载并安装", selected.size ? " · " + formatSize(selected.size) : "")) : /* @__PURE__ */ MatrUI.createElement("p", null, "请从左侧选择一个文件"))) : /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Box, { size: 28 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "未找到可下载的 .safetensors 文件"), "请选择其他仓库")) : result ? /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-results" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-caption" }, /* @__PURE__ */ MatrUI.createElement("strong", { className: "hub-name" }, result.term), /* @__PURE__ */ MatrUI.createElement("span", null, result.items.length, " 个结果")), result.items.map((r) => /* @__PURE__ */ MatrUI.createElement("button", { key: r.id, className: "hub-row hub-repo", onClick: () => fetchList("files", r.id) }, /* @__PURE__ */ MatrUI.createElement("i", null, /lora/i.test(r.id) ? /* @__PURE__ */ MatrUI.createElement(Layers, { size: 18 }) : /* @__PURE__ */ MatrUI.createElement(Box, { size: 18 })), /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: r.id }, r.id, r.task && /* @__PURE__ */ MatrUI.createElement("small", null, r.task)), r.downloads != null && /* @__PURE__ */ MatrUI.createElement("small", { title: "下载次数" }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 14 }), counts.format(r.downloads)), r.likes != null && /* @__PURE__ */ MatrUI.createElement("small", { title: "喜欢" }, /* @__PURE__ */ MatrUI.createElement(Heart, { size: 14 }), counts.format(r.likes)), /* @__PURE__ */ MatrUI.createElement(ChevronRight, { size: 16 }))), !result.items.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 26 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "没有找到匹配的模型"), "试试其他关键词，或切换来源后重新搜索")) : /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-intro" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 32 }), /* @__PURE__ */ MatrUI.createElement(Download, { size: 17 })), /* @__PURE__ */ MatrUI.createElement("h3", null, "从 ", providers[provider], " 找模型"), /* @__PURE__ */ MatrUI.createElement("p", null, "选择仓库中的 .safetensors 文件，下载完成后即可在本地模型库中查看。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row" }, suggestions.map((s) => /* @__PURE__ */ MatrUI.createElement("button", { key: s, onClick: () => {
+      query(s);
+      submit(s);
+    } }, s))))), (transfer.state !== "done" || match) && /* @__PURE__ */ MatrUI.createElement(Status, { transfer, back, cancel, locate: canLocate ? locate : void 0 }), /* @__PURE__ */ MatrUI.createElement("div", { className: "hub-row hub-destination" }, /* @__PURE__ */ MatrUI.createElement(HardDrive, { size: 16 }), "安装目录", /* @__PURE__ */ MatrUI.createElement("span", { className: "hub-name", title: folderError || installPath }, folderError || installPath || "正在读取…"), directory?.free != null && /* @__PURE__ */ MatrUI.createElement("small", null, "可用 ", formatSize(directory.free)), /* @__PURE__ */ MatrUI.createElement("button", { className: "hub-link", disabled: busy || choosing, onClick: () => getFolder("choose") }, /* @__PURE__ */ MatrUI.createElement(FolderOpen, { size: 15 }), "更改目录")));
+  }
+
   // src/web/Library.tsx
   function Library({ request, close, apply, setModels, current, used }) {
-    const { models, toast } = useStudio();
+    const { models, toast, downloads } = useStudio();
+    const [online, browse] = useState(!!request.online);
+    const { transfer } = downloads;
     const [kind, choose] = useState(request.kind);
     const [query, search] = useState("");
     const [report2, result] = useState("");
     const [remove, confirm] = useState();
     const [busy, setBusy] = useState(false);
-    const filtered = models.filter((m) => (kind === "all" || kind === m.kind) && [m.name, m.family, m.filename, m.relativePath].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
+    const filtered = models.filter((m) => (kind === "all" || kind === m.kind) && [m.name, m.family, m.filename, m.relativePath, m.origin?.repo, m.origin?.path].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
     const local = models.filter((m) => !m.example);
     const importing = kind !== "all" ? kind : void 0;
     async function ingest(fromFolder = false) {
@@ -900,7 +1202,7 @@
         const originalKind = old.component === "diffusion_model" ? "checkpoint" : old.component;
         const customized = originalKind && old.kind !== originalKind;
         const keepKind = used.includes(m.id) || (fromFolder || !importing) && customized;
-        return { ...m, kind: keepKind ? old.kind : m.kind, relativePath: fromFolder ? m.relativePath : old.relativePath || m.relativePath };
+        return { ...refreshedModel(m, old), kind: keepKind ? old.kind : m.kind, relativePath: fromFolder ? m.relativePath : old.relativePath || m.relativePath };
       });
       const refreshed = fresh.filter((m) => known.has(m.id)).length;
       const ids = new Set(fresh.map((m) => m.id));
@@ -911,8 +1213,16 @@
       }
       result(`新增 ${fresh.length - refreshed} 个模型${refreshed ? "，刷新 " + refreshed + " 个" : ""}${batch.duplicates ? "，重复 " + batch.duplicates + " 个" : ""}${batch.skipped ? "，跳过 " + batch.skipped + " 项" : ""}${request.node && fresh.length && !fresh.some((m) => m.kind === kind) ? "。当前分类没有匹配项，请在模型库中检查分类。" : ""}`);
     }
+    if (online) return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "在线模型", width: 900, icon: Download, close }, /* @__PURE__ */ MatrUI.createElement(Online, { preferred: kind, ...downloads, back: () => {
+      if (transfer.state === "done" && transfer.model) {
+        if (!request.node) choose(transfer.model.kind);
+        if (request.node && transfer.model.kind !== request.kind) result("已安装到" + kinds[transfer.model.kind] + "分类，可在模型库查看");
+      }
+      search("");
+      browse(false);
+    } }));
     const title = request.node ? "选择" + (request.kind === "lora" ? " LoRA" : request.kind === "vae" ? " VAE" : "底模") : request.kind === "lora" ? "LoRA 库" : "模型库";
-    return /* @__PURE__ */ MatrUI.createElement(Modal, { title, width: 814, icon: kind === "lora" ? Layers : Box, close }, /* @__PURE__ */ MatrUI.createElement("div", { className: "model-library" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "lib-bar" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "search" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("input", { placeholder: "搜索名称、系列或文件名", value: query, onChange: (e) => search(e.target.value) })), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: busy, onClick: () => ingest(true) }, /* @__PURE__ */ MatrUI.createElement(FolderPlus, { size: 16 }), "扫描文件夹"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary", disabled: busy, onClick: () => ingest() }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 16 }), "导入", importing ? kinds[importing] : "模型")), /* @__PURE__ */ MatrUI.createElement("div", { className: "lib-tabs" }, request.node && /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, "共 ", filtered.length, " 个可选模型"), !request.node && ["all", ...Object.keys(kinds)].map((k) => /* @__PURE__ */ MatrUI.createElement("button", { className: kind === k ? "chosen" : "", key: k, onClick: () => choose(k) }, k === "all" ? "全部" : kinds[k]))), report2 && /* @__PURE__ */ MatrUI.createElement("div", { className: "info-line" }, report2, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "关闭提示", onClick: () => result("") }, /* @__PURE__ */ MatrUI.createElement(X, { size: 15 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "library-list" }, !filtered.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(HardDrive, { size: 30 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "没有匹配的模型"), "支持导入 .safetensors、.gguf、.ckpt、.pt、.pth 或 .bin 文件"), filtered.map((m) => /* @__PURE__ */ MatrUI.createElement("div", { className: "model-row " + (m.id === current ? "current" : ""), key: m.id }, /* @__PURE__ */ MatrUI.createElement(Cover, { model: m }), /* @__PURE__ */ MatrUI.createElement("div", { className: "model-id" }, /* @__PURE__ */ MatrUI.createElement("strong", { title: m.name }, m.name), /* @__PURE__ */ MatrUI.createElement("small", { title: m.relativePath || m.filename }, m.relativePath || m.filename)), /* @__PURE__ */ MatrUI.createElement("span", { className: "tag" }, m.example ? "示例" : "本地"), /* @__PURE__ */ MatrUI.createElement("span", { className: "meta" }, m.family, /* @__PURE__ */ MatrUI.createElement("br", null), formatSize(m.size)), !m.example && !request.node ? /* @__PURE__ */ MatrUI.createElement("select", { title: "模型分类", value: m.kind, onChange: (e) => {
+    return /* @__PURE__ */ MatrUI.createElement(Modal, { title, width: 814, icon: kind === "lora" ? Layers : Box, close }, /* @__PURE__ */ MatrUI.createElement("div", { className: "model-library" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "lib-bar" }, /* @__PURE__ */ MatrUI.createElement("label", { className: "search" }, /* @__PURE__ */ MatrUI.createElement(Search, { size: 16 }), /* @__PURE__ */ MatrUI.createElement("input", { placeholder: "搜索名称、系列或文件名", value: query, onChange: (e) => search(e.target.value) })), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn push", disabled: busy, onClick: () => ingest(true) }, /* @__PURE__ */ MatrUI.createElement(FolderPlus, { size: 16 }), "扫描文件夹"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: busy, onClick: () => ingest() }, /* @__PURE__ */ MatrUI.createElement(Upload, { size: 16 }), "导入", importing ? kinds[importing] : "模型"), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn primary online-btn", disabled: busy, onClick: () => browse(true) }, /* @__PURE__ */ MatrUI.createElement(Download, { size: 16 }), downloadLabel(transfer))), /* @__PURE__ */ MatrUI.createElement("div", { className: "lib-tabs" }, request.node && /* @__PURE__ */ MatrUI.createElement("span", { className: "hint" }, "共 ", filtered.length, " 个可选模型"), !request.node && ["all", ...Object.keys(kinds)].map((k) => /* @__PURE__ */ MatrUI.createElement("button", { className: kind === k ? "chosen" : "", key: k, onClick: () => choose(k) }, k === "all" ? "全部" : kinds[k]))), report2 && /* @__PURE__ */ MatrUI.createElement("div", { className: "info-line" }, report2, /* @__PURE__ */ MatrUI.createElement("button", { className: "icon push", title: "关闭提示", onClick: () => result("") }, /* @__PURE__ */ MatrUI.createElement(X, { size: 15 }))), /* @__PURE__ */ MatrUI.createElement("div", { className: "library-list" }, !filtered.length && /* @__PURE__ */ MatrUI.createElement("div", { className: "empty" }, /* @__PURE__ */ MatrUI.createElement(HardDrive, { size: 30 }), /* @__PURE__ */ MatrUI.createElement("strong", null, "没有匹配的模型"), "支持导入 .safetensors、.gguf、.ckpt、.pt、.pth 或 .bin 文件"), filtered.map((m) => /* @__PURE__ */ MatrUI.createElement("div", { className: "model-row " + (m.id === current ? "current" : ""), key: m.id }, /* @__PURE__ */ MatrUI.createElement(Cover, { model: m }), /* @__PURE__ */ MatrUI.createElement("div", { className: "model-id" }, /* @__PURE__ */ MatrUI.createElement("strong", { title: m.name }, m.name), /* @__PURE__ */ MatrUI.createElement("small", { title: m.relativePath || m.filename }, m.relativePath || m.filename)), /* @__PURE__ */ MatrUI.createElement("span", { className: "tag", title: m.origin ? m.origin.repo + "/" + m.origin.path + " · " + m.origin.revision : void 0 }, m.origin ? m.origin.provider === "hf" ? "HF" : "魔搭" : "本地"), /* @__PURE__ */ MatrUI.createElement("span", { className: "meta" }, m.family, /* @__PURE__ */ MatrUI.createElement("br", null), formatSize(m.size)), !m.example && !request.node ? /* @__PURE__ */ MatrUI.createElement("select", { title: "模型分类", value: m.kind, onChange: (e) => {
       if (used.includes(m.id)) {
         toast("请先在画布中更换该模型");
         return;
@@ -942,7 +1252,7 @@
     image: { name: "poster.ad", title: "AI 广告海报", icon: Image, sizes: ["1080x1920", "1080x1080", "1200x628"] },
     video: { name: "promo.video", title: "AI 宣传视频", icon: Clapperboard, sizes: ["1920x1080", "1080x1920"] }
   };
-  var labels = {
+  var labels2 = {
     queued: "排队中",
     running: "生成中",
     waiting_review: "等待平台审核",
@@ -1223,7 +1533,7 @@
         autoComplete: "new-password"
       }
     ), /* @__PURE__ */ MatrUI.createElement("button", { className: "btn", disabled: !base.trim() || !!busy, onClick: () => sessionAction("connect") }, "连接")), /* @__PURE__ */ MatrUI.createElement("span", null, "仅填写可信服务的 API 根地址。密钥仅用于当前会话，已配置环境变量时可留空。"));
-    return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "Matr Verse 云端算力", icon: Cloud, width: 624, close: () => close() }, /* @__PURE__ */ MatrUI.createElement("div", { ref: pane, className: "modal-body verse-body" }, account, (error || blocked || pollError) && /* @__PURE__ */ MatrUI.createElement("div", { role: "alert", className: "verse-alert" }, error || blocked || pollError + " 将在 15 秒后重试。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-template" }, /* @__PURE__ */ MatrUI.createElement(Icon, { size: 20 }), /* @__PURE__ */ MatrUI.createElement("strong", null, title), /* @__PURE__ */ MatrUI.createElement("code", null, name), active && /* @__PURE__ */ MatrUI.createElement("span", { className: "push", role: "status" }, !active.runId ? busy || "待核实" : !matches ? "等待连接" : waiting ? "待你确认" : run ? labels[run.status] || run.status : "正在查询"), !active && /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "云端模板")), !active && !question && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-brief" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement("label", { htmlFor: "verse-brief" }, "创作需求"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => patch({ brief: prompt }), disabled: !prompt || draft.brief === prompt }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 13 }), " 同步正向提示词")), /* @__PURE__ */ MatrUI.createElement(
+    return /* @__PURE__ */ MatrUI.createElement(Modal, { title: "Matr Verse 云端算力", icon: Cloud, width: 624, close: () => close() }, /* @__PURE__ */ MatrUI.createElement("div", { ref: pane, className: "modal-body verse-body" }, account, (error || blocked || pollError) && /* @__PURE__ */ MatrUI.createElement("div", { role: "alert", className: "verse-alert" }, error || blocked || pollError + " 将在 15 秒后重试。"), /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-template" }, /* @__PURE__ */ MatrUI.createElement(Icon, { size: 20 }), /* @__PURE__ */ MatrUI.createElement("strong", null, title), /* @__PURE__ */ MatrUI.createElement("code", null, name), active && /* @__PURE__ */ MatrUI.createElement("span", { className: "push", role: "status" }, !active.runId ? busy || "待核实" : !matches ? "等待连接" : waiting ? "待你确认" : run ? labels2[run.status] || run.status : "正在查询"), !active && /* @__PURE__ */ MatrUI.createElement("span", { className: "push" }, "云端模板")), !active && !question && /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("div", { className: "verse-brief" }, /* @__PURE__ */ MatrUI.createElement("div", null, /* @__PURE__ */ MatrUI.createElement("label", { htmlFor: "verse-brief" }, "创作需求"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => patch({ brief: prompt }), disabled: !prompt || draft.brief === prompt }, /* @__PURE__ */ MatrUI.createElement(RotateCcw, { size: 13 }), " 同步正向提示词")), /* @__PURE__ */ MatrUI.createElement(
       "textarea",
       {
         id: "verse-brief",
@@ -1377,7 +1687,7 @@
       const old = merged.get(m.id);
       if (!old && known.has(signature(m))) continue;
       known.add(signature(m));
-      merged.set(m.id, { ...m, kind: old?.kind ?? m.kind });
+      merged.set(m.id, { ...refreshedModel(m, old), kind: old?.kind ?? m.kind });
     }
     return [...merged.values()];
   }
@@ -1512,6 +1822,7 @@
     const [project, setProject] = useState(() => read("project", initialProject()));
     const mode = project.mode, flow = project[mode];
     const [models, replaceModels] = useState(() => read("models", []).filter((m) => !m.example));
+    const downloads = useDownloads(replaceModels);
     const [options, setOptions] = useState(() => ({ ...defaults, ...read("inference", {}) }));
     const [rt, runtime] = useState();
     const [gpu, hardware] = useState();
@@ -1912,11 +2223,11 @@
       window.addEventListener("keydown", keyboard);
       return () => window.removeEventListener("keydown", keyboard);
     });
-    return /* @__PURE__ */ MatrUI.createElement(Studio.Provider, { value: { models, mode, products, latest, phase, h3: mode === "video" && h3, settings: () => open("components"), progress: task?.mode === mode ? progress : 0, starred, update, menu: pop, openMenu: popup, nodeMenu, pick, enlarge, star, editPrompt: (id2) => {
+    return /* @__PURE__ */ MatrUI.createElement(Studio.Provider, { value: { downloads, models, mode, products, latest, phase, h3: mode === "video" && h3, settings: () => open("components"), progress: task?.mode === mode ? progress : 0, starred, update, menu: pop, openMenu: popup, nodeMenu, pick, enlarge, star, editPrompt: (id2) => {
       select(id2);
       edit(flow.nodes.find((n) => n.id === id2)?.data.prompt ?? "");
       open("prompt");
-    }, toast, add } }, /* @__PURE__ */ MatrUI.createElement("main", null, /* @__PURE__ */ MatrUI.createElement("header", { className: "app-bar" }, /* @__PURE__ */ MatrUI.createElement(Logo, null), /* @__PURE__ */ MatrUI.createElement("nav", null, /* @__PURE__ */ MatrUI.createElement("button", { className: "active", onClick: fit }, /* @__PURE__ */ MatrUI.createElement(Workflow, null), "创作工作台"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => pick({ kind: "all" }) }, /* @__PURE__ */ MatrUI.createElement(Box, null), "模型库"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => pick({ kind: "lora" }) }, /* @__PURE__ */ MatrUI.createElement(Layers, null), "LoRA 库"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => open("history") }, /* @__PURE__ */ MatrUI.createElement(History, null), "任务记录"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => open("gallery") }, /* @__PURE__ */ MatrUI.createElement(Images, null), "作品库")), /* @__PURE__ */ MatrUI.createElement("div", { className: "system" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "compute", "aria-label": "算力选择" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "engine " + (engine === "local" ? "selected" + (card && rt?.found ? "" : " pending") : ""), onClick: local }, /* @__PURE__ */ MatrUI.createElement("i", null), "本地算力"), /* @__PURE__ */ MatrUI.createElement("button", { className: "engine " + (engine === "cloud" ? "selected cloud" : ""), onClick: () => open("cloud"), title: "Matr Verse 云端算力" }, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 16 }), "云端算力")), engine === "local" ? /* @__PURE__ */ MatrUI.createElement("button", { className: "memory", title: card ? card.name + " · 点击配置 CUDA" : "配置本地环境", onClick: () => open("settings") }, card ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("span", null, /* @__PURE__ */ MatrUI.createElement("i", { style: { width: card.usedMiB / card.totalMiB * 100 + "%" } })), /* @__PURE__ */ MatrUI.createElement("b", null, "显存 ", (card.usedMiB / 1024).toFixed(1), " / ", (card.totalMiB / 1024).toFixed(1), " GiB")) : gpu ? "检查 CUDA" : "检测显卡…") : /* @__PURE__ */ MatrUI.createElement("button", { className: "memory", onClick: () => open("cloud") }, "Matr Verse"), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "帮助与快捷键", onClick: () => open("help") }, /* @__PURE__ */ MatrUI.createElement(CircleHelp, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "设置", onClick: () => open("settings") }, /* @__PURE__ */ MatrUI.createElement(Settings2, { size: 19 })))), /* @__PURE__ */ MatrUI.createElement("div", { className: "workspace" }, showSide && /* @__PURE__ */ MatrUI.createElement(Side, { toggle: () => sidebar(false), find, compact: innerHeight < 850 }), /* @__PURE__ */ MatrUI.createElement("div", { className: "work-area" }, /* @__PURE__ */ MatrUI.createElement("header", { className: "toolbar" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "work-tools" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "project", title: "工作流菜单", onClick: (e) => pop(e, [
+    }, toast, add } }, /* @__PURE__ */ MatrUI.createElement("main", null, /* @__PURE__ */ MatrUI.createElement("header", { className: "app-bar" }, /* @__PURE__ */ MatrUI.createElement(Logo, null), /* @__PURE__ */ MatrUI.createElement("nav", null, /* @__PURE__ */ MatrUI.createElement("button", { className: "active", onClick: fit }, /* @__PURE__ */ MatrUI.createElement(Workflow, null), "创作工作台"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => pick({ kind: "all" }) }, /* @__PURE__ */ MatrUI.createElement(Box, null), "模型库", downloading(downloads.transfer) && /* @__PURE__ */ MatrUI.createElement("i", { className: "library-activity", title: "正在下载模型" })), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => pick({ kind: "lora" }) }, /* @__PURE__ */ MatrUI.createElement(Layers, null), "LoRA 库"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => open("history") }, /* @__PURE__ */ MatrUI.createElement(History, null), "任务记录"), /* @__PURE__ */ MatrUI.createElement("button", { onClick: () => open("gallery") }, /* @__PURE__ */ MatrUI.createElement(Images, null), "作品库")), /* @__PURE__ */ MatrUI.createElement("div", { className: "system" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "compute", "aria-label": "算力选择" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "engine " + (engine === "local" ? "selected" + (card && rt?.found ? "" : " pending") : ""), onClick: local }, /* @__PURE__ */ MatrUI.createElement("i", null), "本地算力"), /* @__PURE__ */ MatrUI.createElement("button", { className: "engine " + (engine === "cloud" ? "selected cloud" : ""), onClick: () => open("cloud"), title: "Matr Verse 云端算力" }, /* @__PURE__ */ MatrUI.createElement(Cloud, { size: 16 }), "云端算力")), engine === "local" ? /* @__PURE__ */ MatrUI.createElement("button", { className: "memory", title: card ? card.name + " · 点击配置 CUDA" : "配置本地环境", onClick: () => open("settings") }, card ? /* @__PURE__ */ MatrUI.createElement(MatrUI.Fragment, null, /* @__PURE__ */ MatrUI.createElement("span", null, /* @__PURE__ */ MatrUI.createElement("i", { style: { width: card.usedMiB / card.totalMiB * 100 + "%" } })), /* @__PURE__ */ MatrUI.createElement("b", null, "显存 ", (card.usedMiB / 1024).toFixed(1), " / ", (card.totalMiB / 1024).toFixed(1), " GiB")) : gpu ? "检查 CUDA" : "检测显卡…") : /* @__PURE__ */ MatrUI.createElement("button", { className: "memory", onClick: () => open("cloud") }, "Matr Verse"), /* @__PURE__ */ MatrUI.createElement("i", { className: "sep" }), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "帮助与快捷键", onClick: () => open("help") }, /* @__PURE__ */ MatrUI.createElement(CircleHelp, { size: 19 })), /* @__PURE__ */ MatrUI.createElement("button", { className: "icon", title: "设置", onClick: () => open("settings") }, /* @__PURE__ */ MatrUI.createElement(Settings2, { size: 19 })))), /* @__PURE__ */ MatrUI.createElement("div", { className: "workspace" }, showSide && /* @__PURE__ */ MatrUI.createElement(Side, { toggle: () => sidebar(false), find, compact: innerHeight < 850 }), /* @__PURE__ */ MatrUI.createElement("div", { className: "work-area" }, /* @__PURE__ */ MatrUI.createElement("header", { className: "toolbar" }, /* @__PURE__ */ MatrUI.createElement("div", { className: "work-tools" }, /* @__PURE__ */ MatrUI.createElement("button", { className: "project", title: "工作流菜单", onClick: (e) => pop(e, [
       { label: "重命名", icon: Pencil, run: () => rename() },
       { label: "打开工作流", icon: FolderOpen, key: "Ctrl O", run: () => importFile() },
       { label: "导出 JSON", icon: FileJson, run: exportFile },
