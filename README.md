@@ -6,7 +6,7 @@
 
 **在 Windows 上生成图像和视频，把一行行剧本剪成漫剧。**
 
-<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.4.0-x64-setup.exe"><img alt="下载 v0.4.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.4.0-2864ed?style=for-the-badge"></a>
+<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.11.0-x64-setup.exe"><img alt="下载 v0.11.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.11.0-2864ed?style=for-the-badge"></a>
 <a href="design/development.md"><img alt="Rust 与 WebView2" src="https://img.shields.io/badge/Rust-WebView2-203456?style=for-the-badge"></a>
 <a href="design/guide.md#配置本地推理"><img alt="本地 NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA-CUDA-527f1d?style=for-the-badge"></a>
 
@@ -17,7 +17,11 @@
 Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。为角色选好声音，配上音乐和转场，就能导出带字幕和双声道音轨的 MP4。
 
 > [!IMPORTANT]
-> **漫剧工作台、快捷操作和新版作品库已在当前源码中提供。** [公开安装包 v0.4.0](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.4.0-x64-setup.exe) 提供生图、生视频及模型管理。体验本页的新功能，请按[源码运行说明](#从源码运行)启动。
+> **v0.11.0 正式版 · 本地生成**
+>
+> 支持图生图、扩图和局部重绘。用画笔涂出要修改的区域，就能保留画面其余部分。MiniMax H3 FL2VA 可指定首帧和尾帧，也能用上一段视频的尾帧续写下一镜。任务队列会预估显存需求，并显示本机生成速度。
+>
+> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.11.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
 
 [![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧调整角色配音、配乐与转场](design/story-workspace.png)](design/story-workspace.png)
 
@@ -30,7 +34,7 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 
 | 想先做什么 | 从这里开始 |
 | --- | --- |
-| 试剪一段漫剧 | 用当前源码启动，按 <kbd>Ctrl</kbd> + <kbd>3</kbd>，在 **工程 → 载入示例 · 海风来信** 打开示例。按空格播放，无需下载模型。 |
+| 试剪一段漫剧 | 按 <kbd>Ctrl</kbd> + <kbd>3</kbd>，在 **工程 → 载入示例 · 海风来信** 打开示例。按空格播放，无需下载模型。 |
 | 在本机生成第一张图 | 打开 **推理设置 → 本地推理**，安装独立环境或验证已有 ComfyUI。到 **模型库** 选择 SD 1.5 整合底模，回到 **生图** 修改提示词，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。 |
 | 生成一段视频 | 切换到 **生视频**，选择 MiniMax H3 或 Wan 2.1。点击模型节点的 **配套下载**，配齐编码器和 VAE，从短时长、小尺寸开始。 |
 | 使用已有云端服务 | 在 **云端算力** 填写 Matr Verse 创作者 API 地址和工作区密钥，核对模板及计费信息后提交。[接入说明](design/matr-verse.md) |
@@ -113,6 +117,8 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 输入框保留文本编辑快捷键。运行中再次按 `Ctrl+Enter` 不会停止本地任务。[查看完整操作指南 →](design/guide.md#画布与快捷键)
 
 ## 从源码运行
+
+公开源码早于 v0.11.0。体验本版新增的本地生成功能，请使用页首的正式安装包。
 
 准备 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK 和 WebView2 Runtime。在仓库根目录执行以下命令。
 
