@@ -4,26 +4,28 @@
 
 # Matr Studio
 
-**在 Windows 上生成图像和视频，把一行行剧本剪成漫剧。**
+**在 Windows 上用 AI 写分镜、做配音、剪视频，批量制作多画幅成片。**
 
-<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.15.0-x64-setup.exe"><img alt="下载 v0.15.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.15.0-2864ed?style=for-the-badge"></a>
+<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.18.0-x64-setup.exe"><img alt="下载 v0.18.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.18.0-2864ed?style=for-the-badge"></a>
 <a href="design/development.md"><img alt="Rust 与 WebView2" src="https://img.shields.io/badge/Rust-WebView2-203456?style=for-the-badge"></a>
 <a href="design/guide.md#配置本地推理"><img alt="本地 NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA-CUDA-527f1d?style=for-the-badge"></a>
 
-[快速开始](#快速开始)　·　[漫剧工作台](#漫剧工作台)　·　[图像与视频](#图像与视频)　·　[使用指南](design/guide.md)　·　[开发与发布](design/development.md)
+[快速开始](#快速开始)　·　[AI 内容生产](#ai-内容生产)　·　[漫剧工作台](#漫剧工作台)　·　[图像与视频](#图像与视频)　·　[使用指南](design/guide.md)　·　[开发与发布](design/development.md)
 
 </div>
 
 Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。为角色选好声音，配上音乐和转场，就能导出带字幕和双声道音轨的 MP4。
 
 > [!IMPORTANT]
-> **v0.15.0 正式版 · 多机位剪辑与 4K60 导出**
+> **v0.18.0 正式版 · AI 内容生产**
 >
-> 剪辑工作台新增代理预览、多机位监看、AI 指定轨道重剪、混音响度检测和导出编码器预检。按 `Ctrl+4` 打开，导出可选 24、30 或 60 fps。
+> 按 `Ctrl+5`，选择 **载入离线示例 → 开始生产**，可直接生成带配音和字幕的横竖两版 MP4。支持从主题写分镜、从已有文案制作动态图文、暂停接管、连续排队和多画幅导出。
+>
+> 剪辑工作台新增文稿剪辑、多机位导播、完整问答选段和机位漂移校正。主题写稿与原片精剪需要配置语言模型，离线转写另需[可选语音包](#可选离线语音包)。
 >
 > 安装包内置微软 VC++ x64 运行库，首次安装和覆盖升级都会检查并按需安装或修复。若 Windows 请求授权，请确认发布者为 Microsoft Corporation。若提示重启，请重启后再验证 CUDA。
 >
-> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.15.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
+> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.18.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
 
 [![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧调整角色配音、配乐与转场](design/story-workspace.png)](design/story-workspace.png)
 
@@ -42,6 +44,25 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 | 使用已有云端服务 | 在 **云端算力** 填写 Matr Verse 创作者 API 地址和工作区密钥，核对模板及计费信息后提交。[接入说明](design/matr-verse.md) |
 
 桌面客户端需要 **Windows x64 和 WebView2 Runtime**。本地生成还需要支持 CUDA 的 NVIDIA 显卡和驱动。独立推理环境首次安装建议预留至少 8 GiB，模型空间另计。[安装与环境配置 →](design/guide.md#配置本地推理)
+
+### AI 内容生产
+
+打开顶部的 **内容生产**，可以选择主题、现成文案、当前分镜、访谈原片或当前剪辑。缺少画面时可以直接选择动态图文，也能从作品库选取素材，或使用已配置的本机生图环境。支持在分镜后和导出前暂停。接管修改后回到同一任务，取回当前工程继续生产。
+
+支持横版、竖版、方形和 4:3 组合导出。成片保存在作品库，可以另存 MP4、SRT、首帧封面或便携工程。自动生产按 24 fps 导出，短边可以选 720、1080 或 2160 像素。交付前请核对内容、字幕和裁切效果。
+
+### 可选离线语音包
+
+**文稿转写、说话人区分和原片精剪** 需要另装 `speech-pack`。使用现成文案、动态图文、Windows 系统配音或现有字幕时无需安装。已有可用语音包可以继续使用。
+
+退出客户端，打开 [语音包安装脚本](scripts/prepare-speech.ps1)，用 **Download raw file** 保存为 `prepare-speech.ps1`。在保存脚本的目录打开 PowerShell，确认脚本来源和内容后运行以下命令。如果客户端安装在其他目录，请将第一行改成实际安装目录。
+
+```powershell
+$client = Join-Path $env:LOCALAPPDATA 'Programs\Matr Studio'
+.\prepare-speech.ps1 -ClientDirectory $client -CacheDirectory "$env:LOCALAPPDATA\Matr Studio\speech-downloads"
+```
+
+脚本从 Python、PyPI 和 sherpa-onnx 发布页获取指定版本的组件并校验 SHA-256，在客户端旁建立独立目录，不修改系统 Python。安装完成后重开客户端，按 `Ctrl+4`，进入 **工具 → 文稿剪辑 → 离线转写**。语音识别在本机完成。使用 AI 原片精剪时，剪辑要求、素材信息和转写文字会发给配置的语言模型。
 
 ## 漫剧工作台
 
@@ -120,7 +141,7 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 
 ## 从源码运行
 
-公开源码早于 v0.15.0。体验本版的多机位剪辑和 4K60 导出，请使用页首的正式安装包。
+公开源码早于 v0.18.0。体验本版的内容生产、文稿剪辑和多机位导播，请使用页首的正式安装包。
 
 准备 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK 和 WebView2 Runtime。在仓库根目录执行以下命令。
 
