@@ -6,7 +6,7 @@
 
 **在 Windows 上生成图像和视频，把一行行剧本剪成漫剧。**
 
-<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.11.0-x64-setup.exe"><img alt="下载 v0.11.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.11.0-2864ed?style=for-the-badge"></a>
+<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.12.0-x64-setup.exe"><img alt="下载 v0.12.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.12.0-2864ed?style=for-the-badge"></a>
 <a href="design/development.md"><img alt="Rust 与 WebView2" src="https://img.shields.io/badge/Rust-WebView2-203456?style=for-the-badge"></a>
 <a href="design/guide.md#配置本地推理"><img alt="本地 NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA-CUDA-527f1d?style=for-the-badge"></a>
 
@@ -17,11 +17,11 @@
 Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。为角色选好声音，配上音乐和转场，就能导出带字幕和双声道音轨的 MP4。
 
 > [!IMPORTANT]
-> **v0.11.0 正式版 · 本地生成**
+> **v0.12.0 正式版 · 多轨后期剪辑**
 >
-> 支持图生图、扩图和局部重绘。用画笔涂出要修改的区域，就能保留画面其余部分。MiniMax H3 FL2VA 可指定首帧和尾帧，也能用上一段视频的尾帧续写下一镜。任务队列会预估显存需求，并显示本机生成速度。
+> 按 `Ctrl+4` 进入剪辑工作台，最多可用 49 条轨道。按 `Ctrl+Shift+A` 让 AI 编排画面、字幕和音频，逐轨确认后应用。支持多点关键帧、贝塞尔运动曲线、音频增强和 4K 导出。
 >
-> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.11.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
+> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.12.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
 
 [![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧调整角色配音、配乐与转场](design/story-workspace.png)](design/story-workspace.png)
 
@@ -118,7 +118,7 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 
 ## 从源码运行
 
-公开源码早于 v0.11.0。体验本版新增的本地生成功能，请使用页首的正式安装包。
+公开源码早于 v0.12.0。体验本版的多轨剪辑和 4K 导出，请使用页首的正式安装包。
 
 准备 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK 和 WebView2 Runtime。在仓库根目录执行以下命令。
 
