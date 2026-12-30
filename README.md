@@ -6,7 +6,7 @@
 
 **在 Windows 上用 AI 写分镜、做配音、剪视频，批量制作多画幅成片。**
 
-<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.18.0-x64-setup.exe"><img alt="下载 v0.18.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.18.0-2864ed?style=for-the-badge"></a>
+<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.19.0-x64-setup.exe"><img alt="下载 v0.19.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.19.0-2864ed?style=for-the-badge"></a>
 <a href="design/development.md"><img alt="Rust 与 WebView2" src="https://img.shields.io/badge/Rust-WebView2-203456?style=for-the-badge"></a>
 <a href="design/guide.md#配置本地推理"><img alt="本地 NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA-CUDA-527f1d?style=for-the-badge"></a>
 
@@ -17,15 +17,15 @@
 Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。为角色选好声音，配上音乐和转场，就能导出带字幕和双声道音轨的 MP4。
 
 > [!IMPORTANT]
-> **v0.18.0 正式版 · AI 内容生产**
+> **v0.19.0 正式版 · 联动 Matr Verse**
 >
-> 按 `Ctrl+5`，选择 **载入离线示例 → 开始生产**，可直接生成带配音和字幕的横竖两版 MP4。支持从主题写分镜、从已有文案制作动态图文、暂停接管、连续排队和多画幅导出。
+> 在 **生图** 或 **生视频** 中点击 **云端算力**，用浏览器登录 Matr Verse。选择工作区后，可先预估费用，再生成图片、视频、配音或放大图片。近期任务可在生成记录中找回。
 >
-> 剪辑工作台新增文稿剪辑、多机位导播、完整问答选段和机位漂移校正。主题写稿与原片精剪需要配置语言模型，离线转写另需[可选语音包](#可选离线语音包)。
+> 在 **对话与转写** 中看图、提问或导出 SRT 字幕。也可设定调用次数，让 Verse 文本模型为工作台写分镜、处理文稿和编排剪辑。长访谈离线转写另需[可选语音包](#可选离线语音包)。
 >
 > 安装包内置微软 VC++ x64 运行库，首次安装和覆盖升级都会检查并按需安装或修复。若 Windows 请求授权，请确认发布者为 Microsoft Corporation。若提示重启，请重启后再验证 CUDA。
 >
-> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.18.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
+> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.19.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
 
 [![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧调整角色配音、配乐与转场](design/story-workspace.png)](design/story-workspace.png)
 
@@ -41,7 +41,7 @@ Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面�
 | 试剪一段漫剧 | 按 <kbd>Ctrl</kbd> + <kbd>3</kbd>，在 **工程 → 载入示例 · 海风来信** 打开示例。按空格播放，无需下载模型。 |
 | 在本机生成第一张图 | 打开 **推理设置 → 本地推理**，安装独立环境或验证已有 ComfyUI。到 **模型库** 选择 SD 1.5 整合底模，回到 **生图** 修改提示词，按 <kbd>Ctrl</kbd> + <kbd>Enter</kbd>。 |
 | 生成一段视频 | 切换到 **生视频**，选择 MiniMax H3 或 Wan 2.1。点击模型节点的 **配套下载**，配齐编码器和 VAE，从短时长、小尺寸开始。 |
-| 使用已有云端服务 | 在 **云端算力** 填写 Matr Verse 创作者 API 地址和工作区密钥，核对模板及计费信息后提交。[接入说明](design/matr-verse.md) |
+| 使用 Matr Verse | 在 **云端算力** 通过浏览器授权工作区，按需使用单次生成、模板、对话与转写。已有创作者 API 可用 **密钥模式**。[接入说明](design/matr-verse.md) |
 
 桌面客户端需要 **Windows x64 和 WebView2 Runtime**。本地生成还需要支持 CUDA 的 NVIDIA 显卡和驱动。独立推理环境首次安装建议预留至少 8 GiB，模型空间另计。[安装与环境配置 →](design/guide.md#配置本地推理)
 
@@ -141,7 +141,7 @@ $client = Join-Path $env:LOCALAPPDATA 'Programs\Matr Studio'
 
 ## 从源码运行
 
-公开源码早于 v0.18.0。体验本版的内容生产、文稿剪辑和多机位导播，请使用页首的正式安装包。
+公开源码早于 v0.19.0。体验本版的 Matr Verse、内容生产、文稿剪辑和多机位导播，请使用页首的正式安装包。
 
 准备 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK 和 WebView2 Runtime。在仓库根目录执行以下命令。
 
