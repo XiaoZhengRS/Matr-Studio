@@ -6,7 +6,7 @@
 
 **在 Windows 上用 AI 写分镜、做配音、剪视频，批量制作多画幅成片。**
 
-<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.22.0-x64-setup.exe"><img alt="下载 v0.22.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.22.0-2864ed?style=for-the-badge"></a>
+<a href="https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.30.0-x64-setup.exe"><img alt="下载 v0.30.0 · Windows x64" src="https://img.shields.io/badge/Windows_x64-v0.30.0-2864ed?style=for-the-badge"></a>
 <a href="design/development.md"><img alt="Rust 与 WebView2" src="https://img.shields.io/badge/Rust-WebView2-203456?style=for-the-badge"></a>
 <a href="design/guide.md#配置本地推理"><img alt="本地 NVIDIA CUDA" src="https://img.shields.io/badge/NVIDIA-CUDA-527f1d?style=for-the-badge"></a>
 
@@ -17,15 +17,19 @@
 Matr Studio 把节点画布、模型库和分镜时间线放在同一个桌面客户端里。用本机显卡生成图片和视频，或直接导入已有素材。为角色选好声音，配上音乐和转场，就能导出带字幕和双声道音轨的 MP4。
 
 > [!IMPORTANT]
-> **v0.22.0 正式版 · 自动导演、角色资产库与对话精修**
+> **v0.30.0 正式版 · AI 动作捕捉与角色动画**
 >
-> 按 **Ctrl+5** 打开内容生产，试用三分钟导演示例，或为自己的短片设置分镜节奏、角色外观和音色。在剪辑台按 **Ctrl+Shift+J**，用中文逐步调整镜头和字幕。
+> 按 **Ctrl+7** 导入视频，或用摄像头驱动角色。可以分别为人物设置 GLB 或 VRM 模型，修正交叉后的换人和滑步，导出同台视频或逐人保存 BVH 和动作 JSON。
+>
+> 安装目录的「示例角色」提供已绑定及静态 T 字模型。三至四人跟踪为实验功能，严重遮挡后请逐人复核。[动捕与角色使用指南](design/guide.md#ai-动作捕捉与角色动画)
+>
+> 按 **Ctrl+6** 进入实时演播室，完成本地排练、切换场景和录制。支持 RTMP / RTMPS 推流、断线重连和弱网码率调整。
 >
 > 从 **云端算力** 登录 Matr Verse 后，可在内容生产中逐镜询价，确认费用后生成画面、视频和配音。请先阅读[工作区与计费说明](design/matr-verse.md#内容生产与费用确认)。
 >
 > 安装包内置微软 VC++ x64 运行库，首次安装和覆盖升级都会检查并按需安装或修复。若 Windows 请求授权，请确认发布者为 Microsoft Corporation。若提示重启，请重启后再验证 CUDA。
 >
-> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.22.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
+> [下载 Windows x64 正式安装包](https://raw.githubusercontent.com/XiaoZhengRS/Matr-Studio/updates/Matr-Studio-0.30.0-x64-setup.exe)　已有用户可在 **设置 → 在线升级** 中点击 **检查更新**。
 
 [![漫剧工作台实机画面。左侧排列三个分镜，中间预览纸船飞向灯塔，右侧调整角色配音、配乐与转场](design/story-workspace.png)](design/story-workspace.png)
 
@@ -147,7 +151,7 @@ $client = Join-Path $env:LOCALAPPDATA 'Programs\Matr Studio'
 
 ## 从源码运行
 
-公开源码早于 v0.22.0。体验本版的 Matr Verse、内容生产、文稿剪辑和多机位导播，请使用页首的正式安装包。
+公开源码早于 v0.30.0。体验本版的 Matr Verse、内容生产、文稿剪辑和多机位导播，请使用页首的正式安装包。
 
 准备 Windows x64、稳定版 Rust MSVC 工具链、Visual Studio C++ 构建工具、Windows SDK 和 WebView2 Runtime。在仓库根目录执行以下命令。
 
